@@ -1,0 +1,154 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { COMP, KANJI, hira, romaji } from './data'
+import { HANZI, speakZh } from './hanzi'
+import { Trio } from './Hanzi'
+import { levelOf } from './levels'
+import { fmtKun } from './Card'
+import { hoverSay } from './speech'
+import { hovers } from './pointer'
+import { Animated } from './Strokes'
+
+/** null: not answered ("new to me" before it, or a part, which has no readings). */
+/** picked: the options chosen (each an answer kanji); options: what was offered, meaning then reading; ms: time to each answer. */
+export type Result = { meaning: boolean | null; reading: boolean | null; mandarin?: boolean | null; picked: string[]; options?: string[][]; ms?: number[] }
+
+const shuffle = <T,>(a: T[]) => a.map(x => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(p => p[1])
+const words = (s: string) => s.toLowerCase().split(/[ ;,()]+/).filter(w => w.length > 2)
+/** Everything a kanji is said to mean: an option sharing a word with these could pass for a synonym. */
+const said = (c: string) => [KANJI[c].keyword, ...KANJI[c].also, ...(KANJI[c].means ?? []).map(m => m[0])]
+const isOn = (r: string) => /^[ァ-ヶー]+$/.test(r)
+const sound = (r: string) => hira(r.replace('.', ''))
+
+/** Kanji that make good wrong answers for ch: sharing a part first (待 for 持), then near it in difficulty.
+ * For meanings, not through the radical, which carries meaning (勤 "labor" would pass for 勉 "exertion"). */
+function rivals(ch: string, meaning = false): string[] {
+  const k = KANJI[ch], lv = levelOf(ch)
+  const near = (c: string) => Math.abs(levelOf(c) - lv)
+  const parts = k.tree.kids.filter(t => !(meaning && t.radical)).map(t => t.el)
+  const shape = new Set(parts.flatMap(p => COMP[p]?.usedIn ?? []).filter(c => c !== ch && near(c) < 700 && !(meaning && sameRadical(c, ch))))
+  const level = Object.keys(KANJI).filter(c => c !== ch && !shape.has(c)).sort((a, b) => near(a) - near(b)).slice(0, 60)
+  return [...shuffle([...shape]), ...shuffle(level)]
+}
+
+const radical = (ch: string) => KANJI[ch].tree.kids.find(t => t.radical)?.el
+const sameRadical = (a: string, b: string) => !!radical(a) && radical(a) === radical(b)
+
+/** The right keyword and three others that cannot be mistaken for synonyms of it. */
+export function meaningOptions(ch: string): string[] {
+  const mine = new Set(said(ch).flatMap(words))
+  const out = [ch]
+  for (const c of rivals(ch, true)) {
+    const o = KANJI[c]
+    if (sameRadical(c, ch)) continue
+    if (out.length === 4) break
+    if (out.some(x => KANJI[x].keyword === o.keyword) || said(c).flatMap(words).some(w => mine.has(w))) continue
+    out.push(c)
+  }
+  return shuffle(out)
+}
+
+/** The right reading profile and three of kanji that share none of its readings (nor each other's first one). */
+export function readingOptions(ch: string): string[] {
+  if (!KANJI[ch].readings.length) return [ch]  // beyond jōyō, with no Japanese reading at all
+  const mine = new Set(KANJI[ch].readings.map(r => sound(r.r)))
+  const out = [ch]
+  for (const c of rivals(ch)) {
+    if (out.length === 4) break
+    if (KANJI[c].zh || !KANJI[c].readings.length) continue
+    const rs = KANJI[c].readings.map(r => sound(r.r))
+    if (rs.some(r => mine.has(r)) || out.some(x => sound(KANJI[x].readings[0].r) === rs[0])) continue
+    out.push(c)
+  }
+  return shuffle(out)
+}
+
+const bareP = (p: string) => p.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+/** The right Mandarin reading and three of characters that sound otherwise (not even the same syllable in another tone). */
+export function mandarinOptions(ch: string): string[] {
+  const mine = new Set(HANZI[ch].py.map(bareP))
+  const out = [ch]
+  for (const c of rivals(ch)) {
+    if (out.length === 4) break
+    const py = HANZI[c]?.py
+    if (!py?.length || py.some(p => mine.has(bareP(p))) || out.some(x => bareP(HANZI[x].py[0]) === bareP(py[0]))) continue
+    out.push(c)
+  }
+  return shuffle(out)
+}
+
+const fmtReading = (r: string) => isOn(r) ? r : fmtKun(r)
+
+/** How a kanji sounds: its main readings with their share of use. A mouse resting on one says it, and no more. */
+export function Profile({ ch, cols, rom }: { ch: string; cols?: boolean; rom?: boolean }) {
+  const rs = KANJI[ch].readings.filter((r, i) => i === 0 || r.share >= 0.05).slice(0, 3)
+  // a mouse resting on one reading says that one alone, and only it lights up
+  const say = (r: string) => isOn(r) ? hira(r) : r.replace('.', '')
+  return <span className={cols ? 'profile cols' : 'profile'}>{rs.map(({ r, share }) => <span key={r} className="rd" onPointerEnter={e => { if (hovers(e)) hoverSay(say(r)) }} onPointerLeave={e => { if (hovers(e)) hoverSay(null) }}>{fmtReading(r)}{rs.length > 1 && <span className="pct">{Math.round(share * 100)}%</span>}{rom && <span className="rj">{romaji(r)}</span>}</span>)}</span>
+}
+
+/** Ask the meaning among 4, then the reading among 4; a part is asked its meaning only. */
+/** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first). */
+export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean }) {
+  const k = KANJI[el], jp = jpAsked && !k?.zh  // beyond jōyō: no Japanese reading to ask
+  const [meaning, setMeaning] = useState<string | null>(null)
+  const [flash, setFlash] = useState<string | null>(null)  // the option just picked, shown right or wrong for a moment
+  const askZh = zh && !!k && !!HANZI[el]?.py.length
+  const opts = useMemo(() => k ? { m: meaningOptions(el), r: readingOptions(el), z: askZh ? mandarinOptions(el) : [] } : null, [el])
+  const [mand, setMand] = useState<string | null | undefined>(undefined)  // undefined: not asked yet; null: not sure
+  const stage: 'meaning' | 'mandarin' | 'reading' = meaning === null ? 'meaning' : askZh && mand === undefined ? 'mandarin' : 'reading'
+  const list = opts ? (stage === 'meaning' ? opts.m : stage === 'mandarin' ? opts.z : opts.r) : []
+  const t0 = useRef(Date.now())
+  const ms = useRef<number[]>([])
+  const pick = (c: string | null) => {
+    if (flash) return
+    ms.current.push(Date.now() - t0.current)
+    if (c !== null) {
+      setFlash(c)
+      setTimeout(() => { setFlash(null); go(c) }, 280)
+    } else go(c)
+  }
+  const go = (c: string | null) => {
+    if (stage === 'meaning') {
+      if (c === null) return onDone({ meaning: null, reading: null, picked: [], options: [opts!.m], ms: ms.current })
+      setMeaning(c)
+      t0.current = Date.now()
+      if (!askZh && !jp) onDone({ meaning: c === el, reading: null, picked: [c], options: [opts!.m], ms: ms.current })
+    } else if (stage === 'mandarin') {
+      if (c) speakZh(HANZI[el].t)
+      if (!jp) return onDone({ meaning: meaning === el, reading: null, mandarin: c === null ? null : c === el, picked: [meaning!, ...(c ? [c] : [])], options: [opts!.m, opts!.z], ms: ms.current })
+      setMand(c)
+      t0.current = Date.now()
+    } else onDone({ meaning: meaning === el, reading: c === null ? null : c === el, ...(askZh && { mandarin: mand === null ? null : mand === el }), picked: [meaning!, ...(mand ? [mand] : []), ...(c ? [c] : [])], options: [opts!.m, ...(askZh ? [opts!.z] : []), opts!.r], ms: ms.current })
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const i = +e.key - 1
+      if (i >= 0 && i < list.length) pick(list[i])
+      else if (e.key === '0' || e.key === '?') pick(null)
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
+  return (
+    <div className="quiz">
+      <div className="prompt">{HANZI[el] ? <Trio el={el} /> : <Animated key={el} el={el} />}</div>
+      <p className="sub">{stage === 'meaning' ? 'What does it mean?' : stage === 'mandarin' ? 'How is it read in Mandarin?' : 'How is it read in Japanese?'}</p>
+      {/* a new question, new buttons: one kept from the meaning question (the right answer is in both) would stay
+          focused, and on a phone lit as if touched: the right reading, marked before any answer */}
+      <div className="choices" key={stage}>
+        {list.map((c, i) => (
+          <button key={c} className={'choice' + (flash && c === el ? ' right' : flash === c ? ' wrong' : '')} onClick={() => pick(c)}>
+            <span className="n">{i + 1}</span>
+            {stage === 'meaning' ? <span className="kw">{KANJI[c].keyword}</span> : stage === 'mandarin' ? <span className="kw zpy">{HANZI[c].py.slice(0, 2).join(', ')}</span> : <Profile ch={c} cols rom />}
+          </button>
+        ))}
+        <button className="choice unknown" onClick={() => pick(null)}>
+          <span className="n">0</span>
+          <span className="kw">{stage === 'meaning' ? unknown : 'not sure'}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+

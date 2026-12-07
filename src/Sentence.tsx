@@ -1,0 +1,121 @@
+import './sentence.css'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { HANZI, LINES, TATOEBA, sayLine, type Line } from './hanzi'
+import { KANJI } from './data'
+import type { Store } from './srs'
+import { knows } from './Card'
+
+const HAN = /[㐀-鿿]/
+/** Each Chinese form (traditional, simplified) to its Japanese kanji, to ask whether a Chinese character is known. */
+const JP = (() => {
+  const m: Record<string, string> = {}
+  for (const [el, h] of Object.entries(HANZI)) { m[h.t] ??= el; m[h.s] ??= el; m[el] = el }
+  return m
+})()
+const shuffle = <T,>(a: T[]) => a.map(x => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(p => p[1])
+
+const textOf = (l: Line) => l.c === 'cn' ? l.trad ?? l.text : l.text
+const isKnown = (store: Store, c: string) => !!JP[c] && !!KANJI[JP[c]] && knows(store, JP[c])
+
+/** The share of a line's characters known: a line is asked only when most are, the rest being the leeway. */
+function knownShare(store: Store, l: Line) {
+  const cs = [...textOf(l)].filter(c => HAN.test(c))
+  return cs.length ? cs.filter(c => isKnown(store, c)).length / cs.length : 0
+}
+
+/** A line to ask for a kanji: one of its Assimil lines, from either course, with at least three in four of its
+ * characters known and a recording, the shorter ones first; null if none fits. */
+export function pickLine(store: Store, el: string): string | null {
+  // Assimil's own lines first (they have a recording); Tatoeba's when none fits
+  const fit = (list: string[]) => list.filter(id => (LINES[id]?.a || LINES[id]?.tb) && LINES[id].en && knownShare(store, LINES[id]) >= 0.75)
+  let ids = fit(HANZI[el]?.as ?? [])
+  if (!ids.length) ids = fit(TATOEBA[el] ?? [])
+  if (!ids.length) return null
+  const short = ids.sort((a, b) => textOf(LINES[a]).length - textOf(LINES[b]).length).slice(0, 6)
+  return short[Math.floor(Math.random() * short.length)]
+}
+
+/** Three wrong meanings: other lines of the same course, of a like length, none sharing the right one's words. */
+function others(id: string): string[] {
+  const l = LINES[id], n = l.en.length
+  const mine = new Set(l.en.toLowerCase().split(/\W+/).filter(w => w.length > 3))
+  const pool = Object.entries(LINES).filter(([k, x]) => k !== id && x.c === l.c && x.en && x.en !== l.en
+    && Math.abs(x.en.length - n) < Math.max(12, n * 0.4) && !x.en.toLowerCase().split(/\W+/).some(w => mine.has(w)))
+  return shuffle(pool).slice(0, 3).map(([, x]) => x.en)
+}
+
+/** A Japanese line with its readings over the kanji runs that hold a kanji not yet known; known ones go bare. */
+function JpText({ l, store, el }: { l: Line; store: Store; el: string }) {
+  const out: React.ReactNode[] = []
+  let i = 0, k = 0
+  const t = l.text
+  const plain = (s: string) => [...s].map(c => <span key={k++} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : c === el ? 'me' : ''}>{c}</span>)
+  for (const [base, r] of l.ruby ?? []) {
+    const at = t.indexOf(base, i)
+    if (at < 0) continue
+    out.push(...plain(t.slice(i, at)))
+    const help = [...base].some(c => HAN.test(c) && !isKnown(store, c))
+    out.push(help ? <ruby key={k++} className="unk">{base}<rt>{r}</rt></ruby> : <span key={k++}>{plain(base)}</span>)
+    i = at + base.length
+  }
+  out.push(...plain(t.slice(i)))
+  return <>{out}</>
+}
+
+/** A sentence from the courses, heard and read; what it says is picked among four. Characters not yet known are shown
+ * faint, with their reading over them (Japanese) or the whole line's pinyin under it (Chinese), and "help" shows the
+ * reading of the whole line at no cost. A miss is not held against the kanji: its own question follows, and that
+ * answer is the one that counts. */
+export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string; store: Store; onDone: (right: boolean) => void }) {
+  const l = LINES[id]
+  const opts = useMemo(() => shuffle([l.en, ...others(id)]), [id])
+  const [picked, setPicked] = useState<string | null>(null)
+  const [help, setHelp] = useState(false)
+  const played = useRef(false)
+  useEffect(() => { if (!played.current && (l.a || l.tb)) { played.current = true; sayLine(l) } }, [id])
+  const unknown = [...textOf(l)].some(c => HAN.test(c) && !isKnown(store, c))
+  const pick = (o: string) => { if (!picked) setPicked(o) }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat) return
+      const i = +e.key - 1
+      if (!picked && i >= 0 && i < opts.length) pick(opts[i])
+      else if (!picked && (e.key === 'h' || e.key === '?')) setHelp(true)
+      else if (picked && e.key === 'Enter') onDone(picked === l.en)
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
+  const right = picked === l.en
+  return (
+    <div className="quiz sentence-quiz">
+      <div className={'sprompt ' + l.c}>
+        <button className="play" onClick={() => sayLine(l)} aria-label="play again">▶</button>
+        <span className="stext">{l.c === 'jp' ? <JpText l={l} store={store} el={el} /> : [...textOf(l)].map((c, i) => <span key={i} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : ''}>{c}</span>)}</span>
+      </div>
+      {(help || picked || (l.c === 'cn' && unknown)) && <p className="srd">{l.rd}</p>}
+      <p className="sub">What does it say?</p>
+      <div className="choices">
+        {opts.map((o, i) => (
+          <button key={o} className={'choice' + (picked && o === l.en ? ' right' : picked === o ? ' wrong' : '')} onClick={() => pick(o)}>
+            <span className="n">{i + 1}</span><span className="kw">{o}</span>
+          </button>
+        ))}
+      </div>
+      <div className="grade">
+        {!picked ? (!help && <button className="next quiet" onClick={() => setHelp(true)}>show reading <span className="key">H</span></button>)
+          : <button className={'next ' + (right ? 'good' : 'bad')} onClick={() => onDone(right)}>{right ? 'next' : 'ask the kanji instead'} <span className="key">↵</span></button>}
+      </div>
+      {unknown && !picked && <p className="sub small">Faint characters aren’t learned yet: they come with their reading, and a miss here isn’t counted against you.</p>}
+      {picked && l.notes?.length ? <div className="snotes">{l.notes.map((n, i) => <p key={i}>{n}</p>)}</div> : null}
+    </div>
+  )
+}
+
+/** A preview: the sentence question for a kanji, as a review would ask it (#try/学). */
+export function TrySentence({ el, store }: { el: string; store: Store }) {
+  const [id] = useState(() => pickLine(store, el))
+  const [n, setN] = useState(0)
+  if (!id) return <div className="empty">No line of {el} fits what is known yet.</div>
+  return <div className="learn"><div className="review"><SentenceQuiz key={n} id={id} el={el} store={store} onDone={() => setN(n + 1)} /></div></div>
+}

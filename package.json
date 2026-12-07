@@ -1,0 +1,49 @@
+{
+  "name": "assimil-kanly",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "data": "uv run scripts/build_data.py",
+    "api": "uv run scripts/api.py",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "pnpm data && pnpm api && pnpm typecheck && pnpm test && pnpm build",
+    "verify": "sh scripts/verify.sh",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "shots": "node scripts/shots.mjs",
+    "og": "node scripts/og.mjs",
+    "build:app": "vite build --base=./",
+    "build:offline": "vite build --mode offline"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/core": "^8.6.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "kuromoji": "^0.1.2",
+    "opencc-js": "^1.4.2",
+    "pinyin-pro": "^3.29.5",
+    "puppeteer-core": "^25.14.0",
+    "tshet-uinh": "^0.15.4",
+    "tshet-uinh-examples": "^20260629.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.0.5",
+    "wanakana": "^5.3.1",
+    "workbox-window": "^7.4.1"
+  },
+  "packageManager": "pnpm@12.14.0"
+}

@@ -1,0 +1,813 @@
+:root {
+  --paper: #faf8f4;
+  --card: #ffffff;
+  --ink: #1d1c1a;
+  --muted: #8f8a80;
+  --faint: #e3ded4;
+  --accent: #c8402f;
+  --good: #3e8e5e;
+  --on: #2a78d6;
+  --kun: #eda100;
+  --s1: #2a78d6;
+  --s2: #eb6834;
+  --s3: #1baf7a;
+  --glow: #f3ede2;
+  --shadow: 0 1px 2px rgba(60, 50, 30, .08), 0 2px 8px rgba(60, 50, 30, .05);
+  --unseen: color-mix(in srgb, var(--muted) 38%, var(--paper));  /* the edge of a tile not seen yet: far nearer the page's ground than the grey of one being learned */
+  --tile: var(--card);        /* a tile (a part, a chip): a white card with a soft shadow, no line */
+  --tile-line: transparent;
+  --float: var(--card);       /* what floats over the page (a tooltip): a white card and a shadow */
+  --float-shadow: 0 4px 18px rgba(0, 0, 0, .14), 0 0 0 1px var(--faint);
+  --veil: color-mix(in oklab, var(--ink) 18%, transparent);  /* over the page, under the drawer */
+  --jp: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', system-ui, sans-serif;
+  --serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  color-scheme: light dark;
+}
+/* dark: as the system says, unless chosen in settings (data-theme on <html>) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --paper: #171614; --card: #2c2925; --ink: #ece6dc; --muted: #8a847a; --faint: #35322d;
+    --accent: #e0634f; --good: #5fb07f; --on: #3987e5; --kun: #c98500;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --glow: #2a2520; --shadow: 0 0 0 transparent;
+    --tile: transparent; --tile-line: var(--faint);  /* dark: no fill, which read as a grey box, only a hairline */
+    /* dark: a tooltip on the page's own ground with a hairline and a deep shadow, not a grey box; the veil darkens */
+    --float: var(--paper); --float-shadow: 0 6px 24px rgba(0, 0, 0, .6), 0 0 0 1px color-mix(in srgb, var(--muted) 45%, var(--paper)); --veil: rgba(0, 0, 0, .5);
+  }
+}
+:root[data-theme=dark] {
+    --paper: #171614; --card: #2c2925; --ink: #ece6dc; --muted: #8a847a; --faint: #35322d;
+    --accent: #e0634f; --good: #5fb07f; --on: #3987e5; --kun: #c98500;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --glow: #2a2520; --shadow: 0 0 0 transparent;
+    --tile: transparent; --tile-line: var(--faint);  /* dark: no fill, which read as a grey box, only a hairline */
+    /* dark: a tooltip on the page's own ground with a hairline and a deep shadow, not a grey box; the veil darkens */
+    --float: var(--paper); --float-shadow: 0 6px 24px rgba(0, 0, 0, .6), 0 0 0 1px color-mix(in srgb, var(--muted) 45%, var(--paper)); --veil: rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+:root[data-theme=light] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+h2 { font-weight: 500; font-size: 22px; margin: 0; }
+h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 10px; }
+a { color: inherit; }
+.sub { color: var(--muted); font-size: 15px; margin: 0; }
+.small { font-size: 13px; }
+.empty { text-align: center; color: var(--muted); padding-top: 20vh; }
+.key { font: 12px system-ui, sans-serif; color: var(--muted); margin-left: 8px; }
+.nochar { color: var(--muted); }
+
+.app { padding: 0 24px 64px; }  /* the bar spans the window; the content keeps its width */
+main { max-width: 992px; margin: 0 auto; }
+header { display: flex; align-items: baseline; gap: 24px; padding: 16px 0 12px; }
+nav { display: flex; gap: 20px; }
+nav button, .gear { color: var(--muted); font-size: 14px; }
+nav button.on, .gear.on { color: var(--ink); }
+/* settings and source code at the bar's right end, whatever else is shown or hidden */
+.end { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 18px; }
+.gear { display: flex; }
+.source { gap: 6px; align-items: center; font-size: 13px; text-decoration: none; }
+@media (hover: hover) { a.gear:hover { color: var(--ink); } }
+.reach, .reach span { display: flex; align-items: center; }
+.reach { font-size: 12px; color: var(--muted); gap: 12px; cursor: default; }  /* a figure with a tooltip, as a typeface is: an arrow, not the bar for selecting text */
+.reach span { gap: 4px; }
+.reach svg { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.count { font-size: 11px; color: var(--paper); background: var(--muted); border-radius: 999px; padding: 0 6px; margin-left: 5px; vertical-align: 1px; }
+
+.next { padding: 8px 22px; border: 1px solid var(--muted); border-radius: 999px; font-size: 15px; display: inline-flex; align-items: baseline; }
+@media (hover: hover) { .next:hover { border-color: var(--ink); } }
+.next.good { border-color: var(--good); }
+.next.bad, .next.quiet { border-color: var(--faint); }
+.inline { font-family: var(--jp); text-decoration: underline; text-underline-offset: 3px; }
+
+/* standing, one scale on a card's tiles (the kanji tab and the graph draw an edge on every tile: see .cell and .gn),
+   said by the glyph's ink and a hairline border, with no background and nothing added:
+   new: a grey glyph; assumed (no card, but known by the learner's level): ink, like anything known;
+   with a card, a border: grey while learning, green once known. A kanji is known by its meaning and by its reading:
+   the border's top and left say how the meaning stands, its bottom and right how the reading does (r-), the two
+   meeting at the corners between; one colour all round where they stand alike, as they do for a part. */
+.chip, .node, .alike-item { --line: var(--tile-line); }
+.chip, .node, .alike-item, .cell { --line-r: var(--line); position: relative; }
+.learning { --line: var(--muted); }
+.known { --line: var(--good); }
+.r-learning { --line-r: var(--muted); }
+.r-known { --line-r: var(--good); }
+/* the reading's half: the same hairline once more in its colour, cut along the diagonal */
+.r-learning::after, .r-known::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line-r); clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
+.chip.new, .node.new .ch, .alike-item.new .ch { color: var(--muted); }
+/* the whole tile shows the tooltip, not the glyph alone: between two glyphs of the grid there was a gap with none */
+.cell .kt, .chip .kt { display: block; line-height: 34px; }
+
+/* the card: the kanji fills the left, what explains it stacks on the right */
+.card { container-type: inline-size; position: relative; display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 1040px; margin: 0 auto; }
+.hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.big { display: block; font: 200px/1.05 var(--serif); padding: 0 32px; background: radial-gradient(closest-side, var(--glow), transparent); }
+/* the kanji in other typefaces, at the left edge of the card beside the meaning: two lines, from the top of the
+   meaning to the bottom of the line under it (a mouse over one shows it large, with the name of the face). They
+   are written inside the heading to start level with it and take no room: nothing else on the card moves */
+.faces { position: absolute; left: 0; align-self: flex-start; margin-top: 5px; display: grid; grid-template-columns: repeat(3, auto); gap: 0 5px;
+  font: 400 27px/31px var(--jp); color: var(--muted); cursor: default; animation: none; }
+@media (hover: hover) { .faces span:hover { color: var(--ink); } }
+.ktip.face b { font-size: 56px; }
+.ktip.face .km { color: var(--muted); }  /* what the face is, in grey as its name is: the kanji is what is looked at */
+.popular { position: absolute; right: 0; top: 0; font-size: 12px; color: var(--muted); line-height: 1.4; white-space: nowrap; }
+/* stroke order | the kanji | its readings, in one row: the kanji in the middle of the card, stroke order flush
+   with the left edge, the readings with the right one (under the rank and share, one line set the same way).
+   The kanji hangs from the top of the row: many readings beside it make the row taller and leave the kanji where
+   it is on every card */
+.hero .top { align-self: stretch; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 24px; }
+.hero .top > .frames { grid-column: 1; justify-self: start; }
+.hero .top > .big { grid-column: 2; align-self: start; }
+.hero .top > .readings { grid-column: 3; justify-self: end; align-self: start; }
+.readings.aside { margin: 24px 0 0; flex-direction: column; align-items: flex-end; row-gap: 12px; font-size: 19px; max-width: none; }
+.got { animation: got 5s ease-in; }
+.readings.got .rd { animation: got 5s ease-in; }
+@keyframes got { from { color: var(--good); } }
+.hero h2 { font-size: 28px; display: flex; align-items: center; }
+.also { color: var(--muted); font-size: 14px; margin: 0; }
+.side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.sec { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--faint); }
+
+.readings { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; row-gap: 2px; align-items: baseline; font: 20px/1.5 var(--jp); max-width: 420px; }
+.rd { font: inherit; transition: opacity .15s; white-space: nowrap; }
+@media (hover: hover) { .rd:hover { color: var(--accent); } }
+.rd.rare { color: var(--muted); }
+.rd.alone, .rd.alone .oku { color: var(--accent); }
+.rd.dim { opacity: .35; }
+.rd .pct { font: 11px system-ui, sans-serif; color: var(--muted); margin-left: 3px; }
+.rd.more-r { font: 12px system-ui, sans-serif; }
+.oku { color: var(--muted); }
+
+.story { text-align: center; max-width: 400px; margin: 14px auto 0; font-size: 15px; line-height: 1.55; }
+.story .kind { color: var(--muted); font-size: 13px; }
+/* the learner's own mnemonic: set as the story is and typed into where it stands; no frame, a line under it while typed */
+.note { display: block; width: 100%; max-width: 400px; margin: 6px auto 0; padding: 2px 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: none; color: var(--ink);
+  font: 15px/1.55 system-ui, sans-serif; text-align: center; resize: none; overflow: hidden; outline: none; }
+.note::placeholder { color: var(--muted); opacity: .7; }
+.note:focus { border-bottom-color: var(--faint); }
+@media (hover: none) and (pointer: coarse) { .note { font-size: 16px; } }  /* a phone zooms into a field with smaller type */
+
+
+.divider { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--faint); }
+
+/* parts: the sum on top, each part's own parts below it */
+.parts { display: flex; justify-content: center; align-items: flex-start; flex-wrap: wrap; row-gap: 12px; }
+.part-col { display: flex; align-items: flex-start; }
+/* small tiles: "王 + 1 stroke" is a line's worth of content, and took the height of three */
+.op { font-size: 16px; color: var(--muted); padding: 13px 5px 0; }
+.extra { color: var(--muted); font-size: 13px; padding-top: 17px; }
+.tree ul { display: flex; justify-content: center; padding: 10px 0 0; margin: 0; position: relative; }
+.tree > ul { padding-top: 0; }
+.tree li { list-style: none; display: flex; flex-direction: column; align-items: center; position: relative; padding: 10px 3px 0; }
+.tree > ul > li { padding: 0; }
+.tree li::before, .tree li::after { content: ''; position: absolute; top: 0; width: 50%; height: 10px; border-top: 1px solid var(--faint); }
+.tree li::before { right: 50%; }
+.tree li::after { left: 50%; border-left: 1px solid var(--faint); }
+.tree li:only-child::before { display: none; }
+.tree li:only-child::after { border-top: 0; }
+.tree li:first-child::before, .tree li:last-child::after { border-top: 0; }
+.tree li:last-child::before { border-right: 1px solid var(--faint); }
+.tree li:last-child::after { border-left: 0; }
+.tree li:only-child::after { border-left: 1px solid var(--faint); }  /* a single part under its parent: the line goes on down to it (the rule above cut it) */
+.tree > ul > li::before, .tree > ul > li::after { display: none; }
+.tree ul ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 10px; border-left: 1px solid var(--faint); }
+.node { display: flex; flex-direction: column; align-items: center; padding: 4px 9px 3px; border-radius: 8px; background: var(--tile); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+@media (hover: hover) { .node:hover { outline: 1px solid var(--muted); } }
+.tree > ul > li > .node .ch { font-size: 24px; }
+.node .ch { font: 20px/1.15 var(--jp); }
+.node .g { font-size: 11px; color: var(--muted); max-width: 92px; text-align: center; line-height: 1.3; }
+.node.sound { outline: 1px dashed var(--muted); outline-offset: 2px; }
+.node .on { font: 11px var(--jp); color: var(--ink); margin-top: 2px; }
+
+.family { text-align: center; margin-top: 14px; }
+.family p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.family b { font-family: var(--jp); font-weight: 500; color: var(--ink); }
+.family .chips { justify-content: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font: 18px/1 var(--jp); width: 34px; height: 34px; border-radius: 8px; background: var(--tile); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.chip.miss { text-decoration: line-through; text-decoration-color: var(--accent); color: var(--muted); }
+.family .not { color: var(--ink); }
+.chip.here { outline: 1px solid var(--ink); }
+@media (hover: hover) { .chip:hover { outline: 1px solid var(--muted); } }
+.chip.more-chip { font: 12px system-ui, sans-serif; color: var(--muted); box-shadow: none; background: none; }
+@media (hover: hover) { .chip.more-chip:hover { color: var(--ink); } }
+.more { color: var(--muted); font-size: 13px; align-self: center; margin-left: 6px; }
+
+.words { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content 1fr; column-gap: 16px; row-gap: 6px; align-items: baseline; }
+.words li { display: contents; }
+.words li > * { transition: opacity .15s; }
+.words li.dim > * { opacity: .3; }
+.words .w { font: 22px/1.9 var(--jp); text-align: left; white-space: nowrap; }
+.words rt { font-size: 9px; letter-spacing: -.06em; color: var(--muted); }
+/* readings switched off in settings: a word's is there while a mouse is on the word, and stays once the word is clicked
+   or tapped; it keeps its room, so nothing moves. A word that was asked (.asked) is an answer: always with its reading */
+[data-kana=off] .words:not(.asked) .w:not(.seen):not(:hover) rt { visibility: hidden; }
+.words .me { color: var(--accent); }
+.lit { margin-left: 10px; font-style: italic; color: var(--muted); opacity: .75; }
+.more-words { margin-top: 8px; font-size: 13px; color: var(--muted); }
+@media (hover: hover) { .more-words:hover { color: var(--ink); } }
+@media (hover: hover) { .words .w:hover { opacity: .75; } }
+.wg { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+.more-info { color: var(--muted); font-size: 13px; }
+.tl { font-size: 12px; color: var(--muted); }
+.more-info { text-align: center; }
+.more-info summary { cursor: pointer; list-style: none; }
+.more-info .alike-list { margin-top: 10px; }
+.more-info summary::after { content: ' ›'; }
+.more-info[open] summary::after { content: ' ‹'; }
+.more-info h4 { font-size: 12px; font-weight: 500; margin: 18px 0 8px; }
+.alike-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.alike-item { display: flex; flex-direction: column; align-items: center; min-width: 72px; padding: 6px 8px; border-radius: 10px; background: var(--tile); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); color: var(--ink); }
+.alike-item .ch { font: 28px/1.2 var(--jp); }
+.alike-item .g { font-size: 12px; color: var(--muted); max-width: 90px; text-align: center; line-height: 1.3; }
+.alike-item .swap { font: 12px var(--jp); color: var(--muted); }
+
+/* learn and review */
+.progress { font-size: 13px; color: var(--muted); max-width: 680px; margin: 0 auto; text-align: center; }
+.progress b { color: var(--ink); font-weight: 500; }
+.new-part { font-size: 12px; color: var(--muted); text-align: center; margin: 16px 0 -24px; }
+.actions { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 20px auto 0; flex-wrap: wrap; max-width: 680px; }
+.upcoming { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: baseline; opacity: .7; }
+.upcoming span { font: 18px var(--jp); }
+.review { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.review .progress { align-self: stretch; }
+.prompt { font: 160px/1.1 var(--serif); margin-top: 6vh; }
+.ex { font-family: var(--jp); }
+.grade { display: flex; gap: 12px; }
+
+/* browse */
+/* 16 px: a phone zooms the page into a field with smaller type */
+.search { font: 16px var(--jp); padding: 6px 2px; border: 0; border-bottom: 1.5px solid var(--faint); background: transparent; color: var(--ink); outline: none; width: 190px; border-radius: 0; }
+.search:focus { border-color: var(--ink); }
+.controls { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; }
+.controls .search { flex: 1 1 120px; min-width: 0; max-width: 260px; margin-right: auto; }
+/* a phone: the field takes the row (its hint was cut short), the dropdowns go under it, in type a phone does not zoom into */
+@media (max-width: 560px) { .controls { flex-wrap: wrap; } .controls .search { flex-basis: 100%; max-width: none; } }
+@media (hover: none) and (pointer: coarse) { select { font-size: 16px; } }
+.browse .none { margin-top: 16px; }
+/* a thing on or off is a switch (a mark of the legend, a kind of question); a choice from a list is a dropdown showing its
+   current value as text on a line, as the search field is, not a grey box */
+select { font: 13px system-ui, sans-serif; color: var(--ink); -webkit-appearance: none; appearance: none; border: 0; border-bottom: 1.5px solid var(--faint); border-radius: 0; padding: 4px 20px 4px 2px; min-width: 0; cursor: pointer;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a847a' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 3px center; }
+select:focus-visible { outline: none; border-color: var(--ink); }
+/* a tile here is drawn as the graph draws one (and the legend above is the graph's): an edge on each, solid for a kanji
+   and dashed for a part, dark until it has a card, then grey while it is learned and green once known; the reading,
+   where it stands otherwise than the meaning, on the lower right half. The glyph keeps saying what is taken as known */
+.cells { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.cell { font: 19px/32px var(--jp); width: 34px; height: 34px; border-radius: 8px; color: var(--muted); --line: var(--unseen); border: 1px solid var(--line); }
+.cell.part { border-style: dashed; }
+.cell.learning { --line: var(--muted); } .cell.known { --line: var(--good); }
+.cell.r-learning::after, .cell.r-known::after { inset: -1px; box-shadow: none; border: 1px solid var(--line-r); }
+.cell .kt { line-height: 32px; }
+.cell.part { color: var(--faint); font-size: 16px; }
+.cells.plain .cell.part { color: var(--muted); font-size: 19px; }  /* on their own, parts need no fading */
+.cell.learning, .cell.known, .cell.assumed:not(.part) { color: var(--ink); }
+@media (hover: hover) { .cell:hover { background: var(--tile); color: var(--ink); } }
+
+/* peek drawer */
+.peek-bg { position: fixed; inset: 0; background: var(--veil); display: flex; justify-content: flex-end; }
+.peek { width: min(640px, 100%); height: 100%; overflow-y: auto; background: var(--paper); padding: 16px 24px 48px; box-shadow: -8px 0 32px rgba(0, 0, 0, .12); }
+.peek-bar { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+.peek-bar button:disabled { opacity: .3; cursor: default; }
+.trail { font-family: var(--jp); }
+
+/* reader */
+.reader { max-width: 760px; margin: 0 auto; }
+.reader textarea { width: 100%; font: 16px/1.6 var(--jp); padding: 10px 12px; border: 1px solid var(--faint); border-radius: 8px; background: var(--card); color: var(--ink); resize: vertical; }
+.reader .text { font: 24px/1.75 var(--jp); margin: 8px 0 28px; }
+.reader .text { line-height: 2.1; }
+.reader .tok { font: inherit; border-radius: 4px; }
+.reader .tok.new { color: var(--accent); }
+.reader rt { font-size: 11px; color: var(--muted); }
+.reader .bar-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.reader .opts { display: flex; gap: 14px; align-items: baseline; }
+
+/* analysis */
+/* about: three groups with space between them and nothing else (no labels, no rules), each two blocks side by side
+   where there is room and one under the other on a narrow screen. Headings in ink, the text under them softer. */
+.about { max-width: 820px; margin: 16px auto 0; font-size: 15px; line-height: 1.6; color: color-mix(in srgb, var(--ink) 68%, var(--paper)); }
+.about p { margin: 0; }
+.about .lead { color: var(--ink); }
+.about .lead .term { white-space: nowrap; }  /* a glyph stays with its name: 照 illuminate = 昭 shining + 灬 fire */
+.about .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; align-items: start; margin-top: 36px; }
+.about > h2 { margin-top: 36px; }
+.about > h2 + .cols { margin-top: 0; }
+@media (max-width: 720px) { .about .cols { grid-template-columns: minmax(0, 1fr); } }
+.about h2 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0 0 4px; }
+.about p + h2 { margin-top: 18px; }
+.about .chart { margin: 6px 0 8px; max-width: 400px; }
+.about .cols > .chart { margin: 0; }
+.about .cols > p { margin-top: 14px; }  /* beside the chart, level with its plot */
+.about p + p { margin-top: 6px; }
+.about .by { margin-top: 34px; }
+.about a { text-underline-offset: 3px; }
+/* common parts: a glyph, its name, a bar for the share of text, the figures; common readings: part, reading, its kanji */
+.bars { display: flex; flex-direction: column; gap: 1px; margin-top: 8px; }
+.brow { display: grid; grid-template-columns: 24px 84px 1fr 44px 30px; align-items: center; gap: 8px; text-align: left; font-size: 14px; }
+.bch { font: 20px var(--jp); color: var(--ink); text-align: center; }
+.bname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btrack { height: 8px; }
+.bfill { display: block; height: 100%; background: var(--muted); opacity: .5; border-radius: 0 3px 3px 0; }
+.bval, .bn { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl { border-collapse: collapse; margin-top: 8px; }
+.tbl td { padding: 1px 12px 1px 0; vertical-align: baseline; }
+.tbl td:last-child { padding-right: 0; }
+.tbl .jp { font: 17px var(--jp); color: var(--ink); }
+.tbl .miss { color: var(--muted); text-decoration: line-through; }
+@media (hover: hover) { button.brow:hover .bname { color: var(--ink); } }
+.about a { text-underline-offset: 3px; }
+.edge-line { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.kbtn { font: inherit; letter-spacing: inherit; }
+@media (hover: hover) { .kbtn:hover { color: var(--accent); } }
+.chart { margin: 0; position: relative; }
+.chart svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.legend i, .tip i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+i.s1 { background: var(--s1); } i.s2 { background: var(--s2); } i.s3 { background: var(--s3); } i.you { background: var(--ink); height: 8px; width: 8px; border-radius: 50%; vertical-align: 1px; }
+.grid { stroke: var(--faint); stroke-width: 1; }
+.axis { fill: var(--muted); font-size: 11px; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.line.s1 { stroke: var(--s1); } .line.s2 { stroke: var(--s2); } .line.s3 { stroke: var(--s3); }
+.pt { stroke: var(--paper); stroke-width: 2; }
+.pt.s1 { fill: var(--s1); } .pt.s2 { fill: var(--s2); } .pt.s3 { fill: var(--s3); }
+.dlabel { fill: var(--ink); font-size: 11px; }
+.cross { stroke: var(--muted); stroke-dasharray: 2 3; }
+.you-line { stroke: var(--ink); stroke-dasharray: 1 3; }
+.you-dot { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
+/* the level by reading, where it is not the level by meaning: a dashed curve, its answers hollow */
+.reading .line { stroke-dasharray: 5 3; }
+.reading .you-dot { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.tip { position: absolute; top: 40px; transform: translateX(12px); background: var(--float); border: 1px solid var(--faint); border-radius: 6px; padding: 6px 10px; font-size: 12px; display: flex; flex-direction: column; pointer-events: none; white-space: nowrap; }
+
+/* settings: one grid. Grey labels in a column, ending where the controls begin; the controls all start on one line,
+   dropdowns and sliders one width; after a control, in grey, what it is set to. Every row one height; a group of rows
+   is set off by space (.gap) */
+.settings { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: max-content 1fr; column-gap: 24px; align-items: center; font-size: 15px; }
+.settings > * { min-height: 40px; display: flex; align-items: center; }
+.settings .l { justify-content: flex-end; color: var(--muted); }
+.settings .c { gap: 4px 12px; flex-wrap: wrap; }
+.settings .gap { margin-top: 20px; }
+.settings .said { color: var(--muted); font-size: 13px; }
+.settings select, .settings input[type=range] { width: 200px; flex: none; margin: 0; }
+.settings select { font-size: 15px; padding-left: 0; }
+.settings input[type=range] { accent-color: var(--ink); }
+.settings .num { width: 110px; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1.5px solid var(--faint); border-radius: 0; padding: 4px 0; outline: none; -moz-appearance: textfield; appearance: textfield; }
+.settings .num:focus { border-color: var(--ink); }
+.settings .num::-webkit-inner-spin-button { -webkit-appearance: none; }
+.settings .sw { width: 30px; height: 16px; border-radius: 999px; flex: none; background: radial-gradient(circle at 8px 50%, var(--paper) 5.5px, transparent 6px) var(--faint); }
+.settings .sw[aria-checked=true] { background: radial-gradient(circle at 22px 50%, var(--paper) 5.5px, transparent 6px) var(--ink); }
+.settings .sw:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+/* a word that does something, at the end of a row: underlined as a link is */
+.settings .lk { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }  /* in the row's own type: on its line */
+/* the window to set the level in: a table of the official lists, a row a level, the one set in red */
+.settings .run > * { margin-left: 12px; }
+.levels { border: 0; border-radius: 12px; padding: 20px 24px; max-height: calc(100vh - 32px); overflow: auto; background: var(--float); color: var(--ink); box-shadow: var(--float-shadow); font-size: 15px; max-width: calc(100vw - 32px); }
+.levels::backdrop { background: var(--veil); }
+.levels h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.levels p { margin: 0 0 12px; max-width: 300px; }
+.levels table { border-collapse: collapse; width: 100%; margin-bottom: 14px; }
+.levels td { padding: 4px 16px 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--faint) 60%, transparent); white-space: nowrap; }
+.levels td:nth-child(2) { color: var(--muted); font-variant-numeric: tabular-nums; }
+.levels td:last-child { padding-right: 0; font-size: 13px; color: var(--accent); width: 24px; }
+.levels tr:has(button) { cursor: pointer; }
+.levels tr.on button { color: var(--accent); }
+@media (hover: hover) { .levels tr:has(button):hover td:first-child { text-decoration: underline; text-underline-offset: 3px; } }
+.levels .num { width: 64px; }
+@media (hover: hover) { .settings .lk:hover { color: var(--ink); } }
+/* what is done with the progress: words underlined as links are, the one that forgets it all in red */
+.settings .acts { gap: 20px; }
+.settings .acts > * { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); }
+.settings .acts .bad { color: var(--accent); }
+@media (hover: hover) { .settings .acts > *:hover { text-decoration-color: currentColor; } }
+/* a phone: the controls take what the labels leave, so nothing runs off the screen */
+@media (max-width: 560px) { .settings { column-gap: 14px; } .settings select, .settings input[type=range] { width: min(200px, 100%); } }
+
+@media (max-width: 760px) {
+  .app { padding: 0 16px 48px; }
+  header { gap: 14px; }
+  nav { gap: 14px; }
+  .card { gap: 14px; }
+  .big { font-size: 128px; padding: 0 18px; }
+  .hero h2 { font-size: 22px; }
+  .popular { font-size: 11px; }
+  .readings { font-size: 17px; }
+  .story { font-size: 15px; }
+  .words .w { font-size: 20px; line-height: 1.7; }
+  .actions { margin-top: 12px; }
+}
+
+/* a card, and the learn screen, fill the window: the card centred in it, the learn bar (next, then what comes)
+   in the flow under the card, the same place on a phone and on a desktop */
+main:has(> .card), .learn { min-height: calc(100vh - 90px); display: flex; flex-direction: column; }
+.app:has(main > .card, .learn) { padding-bottom: 0; }  /* that height plus the header is the window: no scrollbar */
+main > .card, .learn > .card, .learn > .revealed { margin-block: auto; width: 100%; }
+.learn .actions { margin: 28px auto 8px; }
+/* the learn screen is the window exactly, whatever the header's height and with a phone's toolbars counted (dvh):
+   its last row is at the window's bottom edge */
+.app:has(.learn) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.app:has(.learn) main { flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; }
+.app .learn { flex: 1 0 auto; min-height: auto; }
+/* the kinds of question, each a switch: at the bottom of the window, or under a question longer than it; only while
+   a question is open. Once it is answered (a card, a word checked) they are gone and the room is the answer's */
+.kinds { margin: auto auto 0; padding: 12px 0 6px; display: flex; gap: 6px; }
+.learn:has(> .revealed, .word-quiz.answered) > .kinds { display: none; }
+.learn > .revealed ~ .actions { margin-bottom: 18px; }  /* the last row now: off the window's edge */
+.kinds button { display: flex; align-items: center; gap: 7px; padding: 8px; font-size: 13px; color: var(--muted); }  /* padded: a finger's target */
+.kinds button::before { content: ''; width: 22px; height: 12px; border-radius: 999px; background: radial-gradient(circle at 6px 50%, var(--paper) 4px, transparent 4.5px) var(--faint); transition: background-position .12s; }
+/* the word is grey either way: the switch alone says on or off */
+.kinds button[aria-checked=true]::before { background: radial-gradient(circle at 16px 50%, var(--paper) 4px, transparent 4.5px) var(--muted); }
+@media (max-width: 480px) { .learn .actions { gap: 16px; margin-top: 20px; } .upcoming > span:nth-of-type(n+6) { display: none; } }
+
+/* wide: two halves; the kanji column stays put while the right side is read */
+@media (min-width: 900px) {
+  .card { grid-template-columns: minmax(460px, 6fr) 5fr; gap: 56px; align-items: start; }
+  .hero { position: sticky; top: 24px; }
+  .peek .card { min-height: 0; align-items: start; grid-template-columns: 1fr; gap: 32px; }
+  .peek .hero { position: relative; top: 0; }  /* not kept in view, and still what its rank and share are set against */
+  .parts { justify-content: flex-start; }
+  .family { text-align: left; }
+  .family .chips { justify-content: flex-start; }
+  .side .more-info { text-align: left; }
+}
+
+/* kanji tooltip: the character, its meaning, its reading in this word */
+.ktip { position: fixed; transform: translate(-50%, calc(-100% - 22px)); z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 8px 12px 7px; border-radius: 10px; background: var(--float); box-shadow: var(--float-shadow); color: var(--ink); white-space: nowrap; pointer-events: none; }
+.ktip b { font: 34px/1.1 var(--jp); font-weight: 400; }
+.ktip .km { font: 13px system-ui, sans-serif; }
+.ktip .kk { color: var(--muted); margin-left: 6px; }
+.ktip .kk::before { content: '('; } .ktip .kk::after { content: ')'; }
+.ktip .kr { font: 12px var(--jp); color: var(--muted); }
+.ktip.word .km { white-space: normal; text-align: center; max-width: 260px; }  /* a word's meaning can be a line or two */
+@media (hover: hover) { .kt:hover { color: var(--accent); } }
+.start { max-width: 420px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.start p { margin: 0 0 6px; }
+.start .next { justify-content: center; }
+.start .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.start .lists > div { display: flex; flex-direction: column; gap: 10px; }
+.start .lists > div::before { font-size: 13px; color: var(--muted); }
+.start .lists > div:first-child::before { content: 'JLPT'; }
+.start .lists > div:last-child::before { content: 'kanji kentei'; }
+.start .n { color: var(--muted); font-size: 13px; margin-left: 8px; }
+/* unseen kanji by difficulty: ink as dark as the chance it was known before */
+.cell[style*="--p"] { color: color-mix(in srgb, var(--ink) calc(var(--p) * 100%), var(--faint)); }
+.edge { font: 18px/1.4 var(--jp); letter-spacing: 2px; color: var(--ink); white-space: nowrap; }  /* the ten kanji keep together */
+
+/* quiz: a meaning among 4, then a reading among 4 */
+.quiz { display: flex; flex-direction: column; align-items: center; gap: 14px; align-self: stretch; }
+.quiz .prompt { margin-top: 3vh; }
+.quiz > .sub { margin: 0; }
+.choices { display: flex; flex-direction: column; gap: 8px; width: min(440px, 100%); }
+.choice { display: grid; grid-template-columns: 20px 1fr; align-items: baseline; padding: 12px 16px; text-align: left;
+  border: 1px solid var(--faint); border-radius: 10px; font-size: 18px; transition: border-color .12s; }
+/* lit under a mouse only: a touch leaves :hover on whatever was tapped last, which reads as an answer picked */
+.choice:focus-visible { border-color: var(--ink); outline: none; }
+@media (hover: hover) { .choice:hover { border-color: var(--ink); } }
+.choice .n { font: 12px system-ui, sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; }
+.choice.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, transparent); }
+.choice.wrong { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.choice.unknown { color: var(--muted); font-size: 15px; border-style: dashed; }
+/* a word, its reading and meaning typed: two fields where the choices are, green or red once checked */
+.prompt.word { font-size: min(160px, calc((min(100vw, 992px) - 48px) / var(--n))); white-space: nowrap; }
+.prompt.word button { font: inherit; }
+.word-quiz .field { font: 18px/1.5 var(--jp); padding: 12px 16px; border: 1px solid var(--faint); border-radius: 10px; background: transparent; color: var(--ink); outline: none; width: 100%; }
+.word-quiz .field:focus { border-color: var(--ink); }
+.word-quiz .field::placeholder { color: var(--muted); }
+.word-quiz .field.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, transparent); }
+.word-quiz .field.wrong { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.word-quiz .grade { margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+/* a word set large (the answer to a word typed; the word a kanji's card was opened for, on top of it): as a card's
+   words are set, large enough to read the kana over it */
+.words.asked { justify-content: center; grid-template-columns: max-content minmax(0, max-content); }
+.words.asked .w { font-size: 30px; line-height: 2; }
+.words.asked rt { font-size: 14px; letter-spacing: 0; }
+.words.asked .wg { font-size: 15px; display: block; }  /* in full: no two-line cut */
+.words.asked .w:hover { opacity: 1; }
+.word-quiz .words.asked { width: min(440px, 100%); justify-content: start; margin-top: 6px; }
+.words .to { cursor: pointer; }  /* a kanji that opens its card */
+/* a meaning marked wrong, overruled: a few words at the end of the field it is about, which keeps what was typed clear of them */
+.word-quiz .ans { position: relative; }
+.word-quiz .ans:has(.overrule) .field { padding-right: 104px; }
+.overrule { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .overrule:hover { color: var(--ink); } }
+@media (hover: hover) { .choice.unknown:hover { color: var(--ink); } }
+/* readings in aligned columns: the main one first, each with its share */
+.profile.cols { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px; }
+.profile.cols .rd .pct { margin-left: 4px; }
+.profile:not(.cols) .rd { margin-left: 6px; }
+
+/* drawing: the hero kanji is drawn stroke by stroke (KanjiVG), stroke order as frames */
+svg.drawn { width: 220px; height: 220px; padding: 0; cursor: pointer; }
+/* in a question: the room the kanji had as text (160px/1.1), so nothing under it moves */
+.prompt svg.drawn { display: block; width: 176px; height: 176px; margin: 0 auto; }
+svg.drawn .ghost { fill: var(--faint); }
+svg.drawn .ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.frames { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.frames li { position: relative; }
+.frames svg { width: 52px; height: 52px; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  border: 1px solid var(--faint); border-radius: 6px; }
+/* a stroke's shape is as wide as on the card; in a frame this small it is drawn with an edge to be thicker */
+.frames use { stroke-width: 2; }
+.frames .done { fill: var(--muted); stroke: var(--muted); opacity: .45; }
+.frames .now { fill: var(--ink); stroke: var(--ink); }
+.frames .start { fill: var(--accent); stroke: none; }
+.frames .guide { stroke: var(--faint); stroke-width: .8; stroke-dasharray: 3 3; }
+/* beside the kanji: columns of five, all the strokes; from 16 strokes on the frames shrink, and from 21 a column
+   takes six, so that the 29 of 鬱 take the room the 10 of 時 do */
+.frames.compact { --f: 34px; --rows: 5; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); gap: 4px; }
+.frames.compact svg { width: var(--f); height: var(--f); }
+.frames.compact:has(li:nth-child(16)) { --f: 30px; }
+.frames.compact:has(li:nth-child(21)) { --f: 28px; --rows: 6; }
+.frames.compact .n { display: none; }
+/* one column of five; with more strokes the fifth box is how many more, and opens them */
+.frames.compact.capped li:nth-child(n+5):not(.rest) { display: none; }
+.hero .frames.compact.capped { --f: 34px; --rows: 5; }
+.hero .frames.compact.capped use { stroke-width: 2; }
+.frames .rest button { display: block; width: var(--f); height: var(--f); padding: 0; box-sizing: border-box; border: 1px solid var(--faint); border-radius: 6px; font-size: 12px; color: var(--muted); }
+.frames .rest button:focus-visible { border-color: var(--ink); outline: none; }
+@media (hover: hover) { .frames .rest button:hover { border-color: var(--ink); color: var(--ink); } }
+.frames .n { position: absolute; top: 2px; left: 4px; font: 9px system-ui, sans-serif; color: var(--muted); }
+.sec .count { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+@media (max-width: 480px) { .source span { display: none; } header, nav { gap: 10px; } .end { gap: 12px; } nav button { font-size: 13px; } }
+@media (max-width: 420px) { header, nav { gap: 8px; } .end { gap: 10px; } .reach { gap: 8px; } .reach span { gap: 3px; } }
+@media (max-width: 375px) { nav { gap: 5px; } }  /* room for what is known of text, which stays in the bar on any phone */
+@media (max-width: 380px) { .source { display: none; } }
+@media (max-width: 600px) { svg.drawn { width: 150px; height: 150px; } .frames svg { width: 44px; height: 44px; } }
+/* a phone: still one row (stroke order | kanji | readings) to save height, tighter, the kanji giving way if need be */
+.hero { container-type: inline-size; }
+@container (max-width: 440px) {
+  .hero .top { column-gap: 10px; grid-template-columns: 1fr minmax(96px, 150px) 1fr; }
+  .hero .top .big { width: 100%; height: auto; aspect-ratio: 1; }
+  .readings.aside { font-size: 16px; row-gap: 8px; }
+  .faces { display: none; }  /* no room beside a meaning here: 536 of the cards would run into them */
+  .hero .frames.compact.capped { --f: 26px; }
+  .frames.compact { --f: 26px; gap: 3px; }
+  .frames.compact:has(li:nth-child(16)) { --f: 20px; }
+  .frames.compact:has(li:nth-child(21)) { --f: 20px; --rows: 6; }
+  .frames.compact:has(li:nth-child(25)) { --f: 16px; gap: 2px; }
+  .frames.compact:has(li:nth-child(16)) svg { border-radius: 4px; }
+  .frames.compact:has(li:nth-child(16)) use { stroke-width: 4; }  /* a thinner line would fade at this size */
+}
+/* a phone: "parts" and "most used words" go without saying; the space goes to the words */
+@media (max-width: 760px) {
+  .sec.obvious { display: none; }
+  .side { gap: 16px; }
+  .words { row-gap: 2px; }
+  .words .w { line-height: 1.55; }
+}
+/* desktop, two columns: the kanji's column is narrow beside the side panel, so its readings and stroke order go
+   below it, as on a phone, with the frames a little larger; a phone and a tablet keep them on the sides */
+@media (min-width: 900px) {
+  main .hero .top { display: flex; flex-direction: column; gap: 12px; }
+  main .hero .top .big { order: -1; align-self: center; }
+  main .hero .top > .readings { align-self: center; }
+  main .readings.aside { margin: 0; flex-direction: row; justify-content: center; align-items: baseline; max-width: 420px; }
+  /* under the kanji: one row to 10 strokes, two beyond */
+  main .frames.compact { --f: 38px; order: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 430px; }
+  main .frames.compact:has(li:nth-child(11)) { --f: 38px; }
+  main .frames.compact:has(li:nth-child(21)) { --f: 24px; }
+  main .hero h2 { margin-top: 14px; }
+  /* all of them here: the box that opens the rest is not shown, and the sizes are those of the full set */
+  main .hero .frames.compact.capped li:nth-child(n):not(.rest) { display: block; }
+  main .hero .frames.compact.capped { --f: 38px; }
+  main .hero .frames.compact.capped:has(li:nth-child(22)) { --f: 24px; }
+  main .hero .frames.compact.capped:has(li:nth-child(17)) use { stroke-width: 4; }
+  main .frames.compact .rest { display: none; }
+}
+/* romaji under a reading, very small: while a mouse is on it, or for a few seconds after a tap */
+.rd .kana { position: relative; }
+.rd .romaji { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 1px; font: 10px system-ui, sans-serif;
+  color: var(--muted); white-space: nowrap; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.rd:focus-visible .romaji { opacity: 1; } @media (hover: hover) { .rd:hover .romaji { opacity: 1; } }
+.rd .romaji.said { animation: said 3s both; }
+@keyframes said { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* graph: parts on the left, what they build to the right, every arrow pointing right; pan by dragging, zoom by wheel */
+main:has(> .graph-wrap) { max-width: none; }
+.app:has(.graph-wrap) { padding-bottom: 0; }
+/* nothing here is text to select: dragging must not paint a selection over the bar or the glyphs */
+.graph-wrap { display: flex; flex-direction: column; height: calc(100vh - 62px); margin: 0 -24px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+/* one bar in both views: on the left how the whole graph is ordered, or the node shown and the way back; the legend always at the right end */
+.graph-bar { display: flex; align-items: center; gap: 12px; padding: 0 24px 8px; min-height: 38px; }
+.graph-bar .slot { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; white-space: nowrap; overflow: hidden; }
+.graph-bar .sel { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; } @media (hover: hover) { .graph-bar .sel:hover { color: var(--accent); } }
+.graph-bar .sel b { font-weight: 400; font-size: 20px; margin-right: 4px; }
+/* how the whole graph is ordered: two marks with their words, on one line as the legend is; where the two do not fit
+   in a row the legend goes below it */
+.graph-bar:has(.how) { flex-wrap: wrap; row-gap: 2px; }
+.graph-bar .slot:has(.how) { flex: 1 0 auto; overflow: visible; }
+.graph-bar .how { display: flex; gap: 16px; white-space: nowrap; }
+/* where to go from the node shown: its card, or back to the whole graph. Underlined, as a link is */
+.graph-bar .go { flex: none; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .graph-bar .go:hover { color: var(--ink); } }
+.graph-bar .tile-key { flex: none; }
+/* a field to find a part or a kanji by, first in the bar; what it finds hangs under it, over the graph. Text is typed
+   and selected in it, though in nothing else here (Safari takes no typing where user-select is none) */
+.graph-bar .find { position: relative; flex: 0 1 170px; min-width: 110px; }
+.graph-bar .search { width: 100%; font-size: 14px; padding: 4px 2px; -webkit-user-select: text; user-select: text; }
+.graph-bar .found { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; display: flex; flex-direction: column; min-width: 100%; padding: 4px 0;
+  border-radius: 10px; background: var(--float); box-shadow: var(--float-shadow); white-space: nowrap; }
+.graph-bar .found button { text-align: left; padding: 4px 12px; font-size: 14px; }
+.graph-bar .found button b { font-weight: 400; font-size: 20px; margin-right: 6px; }
+.graph-bar .found button:first-child, .graph-bar .found button:focus-visible { color: var(--accent); }  /* the one Enter takes */
+@media (hover: hover) { .graph-bar .found button:hover { color: var(--accent); } }
+.graph-bar .found .sub { padding: 4px 12px; }
+/* a narrow window: the field has a row of its own (beside it the node shown and the way back had no room left), in type
+   a phone does not zoom into */
+@media (max-width: 760px) { .graph-bar { flex-wrap: wrap; row-gap: 2px; } .graph-bar .find { flex-basis: 100%; } }
+@media (hover: none) and (pointer: coarse) { .graph-bar .search { font-size: 16px; } }
+.graph { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
+.graph > svg { width: 100%; height: 100%; display: block; }
+.graph marker path { fill: var(--muted); }
+.gl path { fill: none; stroke: var(--muted); stroke-width: 1; opacity: .32; }
+.gl .hit { stroke: transparent; stroke-width: 9; opacity: 1; }
+.gl.hot path:first-child { stroke: var(--ink); opacity: 1; stroke-width: 1.5; } @media (hover: hover) { .gl:hover path:first-child { stroke: var(--ink); opacity: 1; stroke-width: 1.5; } }
+/* a node's own graph: nodes glide to their places and the view follows (Graph.tsx, not CSS: a place is an SVG
+   attribute, never a CSS transform), arrows fade out and back */
+.gn { cursor: pointer; transition: opacity .4s; }
+.gn.gone { opacity: 0 !important; pointer-events: none; }
+/* a kanji drawn only in a node's own graph: it comes once the nodes have glided to their places, as the arrows do */
+.gn.leaf { animation: leaf .3s .6s backwards; } @keyframes leaf { from { opacity: 0; } }
+.gl { transition: opacity .3s; }
+.graph.moving .gl { opacity: 0; transition: none; }
+/* a node is a square tile, as a kanji is everywhere else. One marker each: its edge says kanji (solid) or part (dashed),
+   the edge's colour the status (not seen dark, near the page's ground; learning grey; known green). Its ground is a tooltip's: a white card, in
+   dark the page's own (not a grey box), and not see-through, as arrows pass under tiles */
+.gn rect, .tile-key rect { fill: var(--float); stroke: var(--unseen); stroke-width: 1.5; }
+.gn.part rect, .tile-key .p { stroke-dasharray: 2 3; }
+.gn.learning rect, .tile-key .learning { stroke: var(--muted); }
+.gn.known rect, .tile-key .known { stroke: var(--good); }
+/* the reading, where it stands otherwise than the meaning: the lower right half of the edge */
+.gn .half { fill: none; stroke-width: 1.5; }
+.gn .half.learning { stroke: var(--muted); }
+.gn .half.known { stroke: var(--good); }
+.gn text { fill: var(--ink); font-family: var(--jp); }
+/* under the pointer: a tinted fill, like selection a matter of the background; the edge is left alone */
+@media (hover: hover) { .gn:hover:not(.focus) rect { fill: var(--glow); } }
+.ge path { stroke: var(--muted); fill: none; }
+.ge text { fill: var(--muted); font: 10px system-ui, sans-serif; }
+@media (hover: hover) { .ge:hover text { fill: var(--ink); } }
+/* the whole graph: a node answers over its whole cell, its arrows (there only while it is pointed at) do not answer */
+.gn .pad { fill: none; pointer-events: all; }
+.quiet .gl { pointer-events: none; }
+/* the whole graph shows one count, of the node under the pointer: over its neighbours, so on the page's ground */
+.over { pointer-events: none; }
+.over text { fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.has-hot .gn:not(.hot), .has-hot .gl:not(.hot) { opacity: .18; }
+/* the node whose graph is shown: filled, its glyph reversed (the edge keeps saying kanji or part, and the status) */
+.gn.focus rect { fill: var(--ink); }
+.gn.focus > text { fill: var(--paper); }
+/* the legend of the tiles' marks (Legend.tsx), in the graph and on the kanji tab; there each mark is a switch, and one
+   that is off is faint */
+.tile-key { display: flex; gap: 4px 14px; align-items: center; white-space: nowrap; }
+.tile-key > * { display: inline-flex; align-items: center; gap: 5px; color: inherit; font: inherit; }
+.tile-key button { padding: 4px 0; transition: opacity .12s; }
+.tile-key button[aria-checked=false] { opacity: .38; }
+@media (hover: hover) { .tile-key button:hover { color: var(--ink); } }
+.graph-tip { position: absolute; background: var(--float); border: 1px solid var(--faint); border-radius: 8px; padding: 6px 10px; font-size: 13px; pointer-events: none; max-width: 320px; box-shadow: var(--shadow); }
+.graph-tip b { font-weight: 500; font-size: 18px; margin-right: 6px; }
+.graph-tip span { display: block; color: var(--muted); font-size: 12px; }
+.graph-tip .many { font-size: 16px; color: var(--ink); }
+.jp { font-family: var(--jp); }
+/* narrow: a node's own graph is still one line, the left slot gives way (a long name is cut short) and the legend
+   tightens; on a phone how the whole graph is ordered takes a line of its own, the legend the next */
+@media (max-width: 760px) { .graph-wrap { margin: 0 -16px; } .graph-bar { padding: 0 16px 6px; gap: 8px; } .graph-bar .go .long { display: none; } }
+@media (max-width: 560px) {
+  .graph-bar .slot { gap: 8px; }
+  .tile-key { font-size: 12px; gap: 3px 9px; }
+  .tile-key > * { gap: 3px; }
+}
+@media (max-width: 350px) { header, nav { gap: 7px; } nav button { font-size: 12px; } .source { display: none; } }
+@media (max-width: 342px) { nav { gap: 4px; } .end { gap: 6px; } .reach { gap: 6px; font-size: 11px; } .reach span { gap: 2px; } }
+
+/* the Chinese layer and the Assimil lines (Hanzi.tsx) */
+.zh { font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', var(--jp); }
+.hanzi .forms { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 6px; }
+.hanzi .form { display: flex; flex-direction: column; align-items: center; }
+.hanzi .fch { font-size: 34px; line-height: 1.2; }
+.hanzi .fl { font-size: 11px; color: var(--muted); }
+.hanzi .py { font-size: 20px; color: var(--on); cursor: pointer; padding-bottom: 14px; }
+.zwords { list-style: none; padding: 0; margin: 0; }
+.zwords li { display: grid; grid-template-columns: 6.2em 6em 1fr; gap: 0 12px; align-items: baseline; }
+.zwords .zw { font-size: 22px; line-height: 1.8; text-align: left; white-space: nowrap; }
+.zwords .zs { font-size: 13px; color: var(--muted); margin-left: 6px; }
+.zwords .zp { font-size: 13px; color: var(--on); white-space: nowrap; }
+.zwords b.me, .alines b.me { font-weight: inherit; color: var(--accent); }
+.shared { display: block; font-size: 12px; color: var(--good); }
+.shared.diverged { color: var(--kun); }
+.assimil .acount { font-weight: 400; margin-left: 8px; color: var(--muted); }
+.alines { list-style: none; padding: 0; margin: 0; }
+.aline { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--faint); }
+.aline:first-child { border-top: none; }
+.aline .play { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--tile); box-shadow: var(--shadow); border: 1px solid var(--tile-line); color: var(--accent); font-size: 12px; cursor: pointer; }
+.aline .play:disabled { color: var(--muted); cursor: default; }
+.abody { min-width: 0; }
+.atext { font: 19px/1.7 var(--jp); cursor: pointer; }
+.atext.cn { font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', var(--jp); }
+.atext rt { font-size: 10px; color: var(--muted); }
+.aen { font-size: 13px; color: var(--muted); }
+.aen .where { opacity: .7; margin-left: 6px; font-size: 12px; }
+.ard { font-size: 13px; color: var(--on); margin-top: 2px; }
+.anote { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.kana-table { border-collapse: collapse; margin: 10px auto 30px; }
+.kana-table td { text-align: center; padding: 6px 10px; border: 1px solid var(--faint); }
+.kana-table .k { font: 26px/1.2 var(--jp); display: block; }
+.kana-table .r { font-size: 12px; color: var(--muted); }
+.kana-wrap h2 { text-align: center; font-weight: 400; }
+.zwords .wg { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.hanzi .reads { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; margin: 2px 0 10px; }
+.hanzi .rl { font-size: 11px; color: var(--muted); text-align: right; }
+.hanzi .reads .py { font-size: 18px; padding: 0; }
+.hanzi .jr { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.hanzi .jr button { font: 17px var(--jp); color: var(--ink); padding: 0; }
+.hanzi .jr i { font-style: normal; font-size: 12px; color: var(--muted); }
+.aline .ard { margin: 0; }
+.kana-table td.kn { background: color-mix(in srgb, var(--good) 16%, transparent); }
+.kana-table td.lr { background: color-mix(in srgb, var(--kun) 14%, transparent); }
+.kana-wrap { display: grid; justify-items: center; }
+.kana-wrap > div:not(.drill-start) { display: inline-block; }
+@media (min-width: 900px) { .kana-wrap { grid-template-columns: 1fr 1fr; align-items: start; } .kana-wrap > .drill-start, .kana-wrap > p { grid-column: 1 / -1; } }
+.drill-start { max-width: 640px; text-align: center; margin: 20px auto 10px; }
+.dbtns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.dbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 180px; padding: 14px 10px; border-radius: 14px; background: var(--tile); box-shadow: var(--shadow); border: 1px solid var(--tile-line); font-size: 15px; color: var(--ink); cursor: pointer; }
+.dbtn .dk { font: 34px/1.1 var(--jp); }
+.dbtn .dn { font-size: 12px; color: var(--muted); }
+.dprog { width: 120px; height: 5px; border-radius: 3px; background: var(--faint); overflow: hidden; }
+.dprog span, .dbar span { display: block; height: 100%; background: var(--good); }
+.dresult { font-size: 18px; margin: 0 0 14px; }
+.drill { max-width: 420px; margin: 40px auto; text-align: center; }
+.dbar { height: 4px; background: var(--faint); border-radius: 2px; overflow: hidden; margin-bottom: 30px; }
+.dprompt { font: 120px/1.1 var(--jp); margin-bottom: 20px; }
+.dinput { width: 220px; font-size: 26px; text-align: center; padding: 8px; border-radius: 10px; border: 1px solid var(--faint); background: var(--card); color: var(--ink); outline: none; }
+.dinput:focus { border-color: var(--muted); }
+.dinput.wrong { border-color: var(--accent); color: var(--accent); }
+.dhint, .dcount { font-size: 13px; color: var(--muted); }
+.card .rd .romaji { opacity: 1; }
+.readings.aside { row-gap: 22px; }
+.rd.mand { color: var(--on); font-family: system-ui, sans-serif; }
+.big.zh { font-family: "Noto Serif TC", "Songti TC", var(--serif); }
+.headforms { display: flex; gap: 18px; justify-content: center; color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+.headforms b { font: 400 22px var(--jp); color: var(--ink); margin-left: 4px; }
+.headforms b.zh { font-family: "PingFang TC", "Noto Sans TC", var(--jp); }
+.zwords + .more-words, .zwords { margin-bottom: 14px; }
+.pairs { list-style: none; padding: 0; margin: 0 0 6px; display: grid; grid-template-columns: auto auto 1fr; column-gap: 22px; align-items: baseline; }
+.pairs li { display: contents; }
+.pairs li.phead > span { font-size: 12px; color: var(--muted); }
+.pairs .pw { font: 22px/2.1 var(--jp); text-align: left; white-space: nowrap; cursor: pointer; }
+.pairs .pw.zh { font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', var(--jp); }
+.pairs rt { font-size: 10px; color: var(--muted); font-family: system-ui, sans-serif; }
+.pairs .pw:not(.zh) rt { font-family: var(--jp); }
+@media (hover: hover) { .pairs .pw:hover { opacity: .75; } }
+.pairs .wg { display: block; -webkit-line-clamp: unset; }
+.pairs .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; margin-left: 4px; }
+.pairs .tag.same { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.pairs .tag.diff { color: var(--kun); background: color-mix(in srgb, var(--kun) 14%, transparent); }
+.pairs .lit { color: var(--muted); }
+.pmore { display: flex; gap: 18px; }
+.trio { display: flex; gap: 10px; align-items: flex-end; background: radial-gradient(closest-side, var(--glow), transparent); padding: 6px 8px; }
+.trio .tf { display: flex; flex-direction: column; align-items: center; }
+.trio .tch { font: 112px/1.1 var(--serif); }
+.trio .tch.zh { font-family: "Noto Serif TC", "Songti TC", var(--serif); }
+.trio .tch.zhs { font-family: "Noto Serif SC", "Songti SC", var(--serif); }
+.trio .tl { font-size: 12px; color: var(--muted); }
+.hero .top > .trio { grid-column: 2; align-self: start; }
+
+/* a phone, three forms: they take the first row whole; stroke order and readings share the row under them */
+@container (max-width: 440px) {
+  .hero .top:has(> .trio) { grid-template-columns: 1fr 1fr; grid-template-areas: "trio trio" "frames rd"; row-gap: 6px; }
+  .hero .top > .trio { grid-area: trio; justify-self: center; margin-top: 18px; }
+  .hero .top:has(> .trio) > .frames { grid-area: frames; grid-column: auto; align-self: start; }
+  .hero .top:has(> .trio) > .readings { grid-area: rd; grid-column: auto; margin-top: 4px; row-gap: 14px; }
+  .trio .tch { font-size: 78px; }
+  .trio { gap: 14px; }
+}
+@media (max-width: 560px) {
+  .pairs { column-gap: 14px; }
+  .pairs .pw { font-size: 20px; line-height: 2; }
+  .pairs .wg { font-size: 13px; }
+}
+.rd.mc { color: var(--muted); font-family: system-ui, sans-serif; font-style: italic; }
+.rd.mc .romaji { font-style: normal; }
+.readings .mc-break { flex-basis: 100%; height: 0; }
+.rd.mc { font-size: 17px; }
+textarea.moved { width: 100%; max-width: 460px; font: 11px ui-monospace, monospace; margin-top: 6px; background: transparent; color: var(--muted); border: 1px solid var(--line, #ddd); border-radius: 6px; padding: 6px; }
+
+/* moving progress: the progress page */
+.progress-page { max-width: 640px; margin: 24px auto; font: 15px/1.5 system-ui, sans-serif; }
+.progress-page h2 { font-size: 22px; margin: 0 0 6px; }
+.progress-page .here { color: var(--muted); margin: 0 0 14px; }
+.progress-page .acts { display: flex; gap: 20px; margin: 8px 0; }
+.progress-page .acts > * { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+.progress-page .acts .bad, .progress-page .bad { color: var(--accent); }
+.progress-page .said { color: var(--muted); font-size: 13px; margin: 4px 0; }
+.progress-page .box { margin: 12px 0; }
+.progress-page .found { border: 1px solid var(--faint); border-radius: 8px; padding: 12px 14px; }
+.progress-page .found p { margin: 4px 0; }
+.progress-page .moves { list-style: none; padding: 0; margin: 8px 0; }
+.progress-page .moves li { display: flex; gap: 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--faint); }
+.progress-page .moves .t { color: var(--muted); font-size: 13px; white-space: nowrap; min-width: 150px; }
+.progress-page .moves .what { flex: 1; }
+.progress-page .moves .what .said { display: block; }
+.progress-page .moves .undone .what { opacity: .5; }
+.progress-page .undo { cursor: pointer; text-decoration: underline; background: none; border: 0; font: inherit; color: var(--accent); }

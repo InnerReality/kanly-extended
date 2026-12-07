@@ -1,0 +1,12 @@
+# Hand-written stories for parts that are not kanji (kanji have theirs in data/llm). Tab-separated:
+# char	keyword (empty: KANJIDIC's first meaning)	kind: origin (the real history of the shape) or memory (a story to remember it by)	story
+# Write the parts inline after their names, as in "a person 亻 by a tree 木". One sentence about the shape only: meanings, sounds and history go elsewhere on the card.
+亻	person		
+氵	water		
+扌	hand		
+灬	fire		
+忄	heart		
+⻌	walk		
+宀	roof		
+冖	cover		
+艹	grass		

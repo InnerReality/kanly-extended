@@ -1,0 +1,18 @@
+# Japanese forms OpenCC's JPVariants misses: traditional<TAB>Japanese (read before JPVariants.txt, so these win)
+值	値
+冰	氷
+窗	窓
+鄰	隣
+隸	隷
+豔	艶
+填	塡
+喻	喩
+獎	奨
+娛	娯
+礦	鉱
+銳	鋭
+馱	駄
+姊	姉
+攜	携
+懼	惧
+叱	𠮟
