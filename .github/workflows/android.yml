@@ -1,26 +1,38 @@
-name: Android CI
-
+# Builds the Android app (.apk) on every push to main, or by hand from the Actions tab (Run workflow).
+# To download it: Actions → the latest "android" run → Artifacts → assimil-kanly-apk (a zip holding the .apk).
+name: android
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  build:
-
+  apk:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: set up JDK 11
-      uses: actions/setup-java@v4
-      with:
-        java-version: '11'
-        distribution: 'temurin'
-        cache: gradle
-
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-    - name: Build with Gradle
-      run: ./gradlew build
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:app
+      - run: pnpm exec cap add android
+      - name: app icon, from public/icon-512.png (the default icon if this fails)
+        run: mkdir -p assets && cp public/icon-512.png assets/icon-only.png && pnpm dlx @capacitor/assets@3 generate --android --iconBackgroundColor '#faf8f4' || true
+      - run: pnpm exec cap sync android
+      - name: the same signing key every time, so a new .apk installs over the old one and keeps its progress
+        run: mkdir -p ~/.android && cp android-debug.keystore ~/.android/debug.keystore
+      - run: cd android && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assimil-kanly-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
