@@ -47,6 +47,12 @@ const pick = () => {
   zhVoice = vs.find(v => v.localService) ?? vs[0] ?? any.find(v => v.localService) ?? any[0]
 }
 if (typeof speechSynthesis !== 'undefined') { pick(); speechSynthesis.addEventListener('voiceschanged', pick) }
+let zhHover: ReturnType<typeof setTimeout> | undefined
+/** Say it when a mouse rests on it a moment, not when it only passes over: as a Japanese reading does (speech.ts hoverSay). */
+export function hoverSayZh(text: string | null) {
+  clearTimeout(zhHover)
+  if (text) zhHover = setTimeout(() => speakZh(text), 250)
+}
 /** Says Chinese text with a Taiwanese voice where the device has one. */
 export function speakZh(text: string) {
   if (NATIVE && text) { nativeSay(text, 'zh-TW', 0.85); return }

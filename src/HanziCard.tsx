@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { HANZI, LINES, TATOEBA, sayLine, speakZh, type Line } from './hanzi'
+import { HANZI, LINES, TATOEBA, hoverSayZh, sayLine, speakZh, type Line } from './hanzi'
 import { romaji, type Word } from './data'
 import { speak } from './speech'
 import { showTip, hideTip } from './Card'
+import { hovers } from './pointer'
 import rawMC from './data/mc.json'
 
 /** Middle Chinese, from the Qieyun tables (tshet-uinh): Baxter's spelling, the position (initial, rhyme, tone) and the Guangyun fanqie. */
@@ -72,11 +73,13 @@ export function MiddleChinese({ el }: { el: string }) {
     <span className="kana">{x.b}<span className="romaji">{x.f}</span></span></button>)}</>
 }
 
-/** The Mandarin reading, first in the row of readings. */
+/** The Mandarin reading, first in the row of readings. A mouse resting on it says it, as a Japanese reading does. */
 export function Mandarin({ el }: { el: string }) {
   const h = HANZI[el]
   if (!h) return null
-  return <>{h.py.map(p => <button key={p} className="rd mand" onClick={() => speakZh(h.t)}><span className="kana">{p}<span className="romaji">Mandarin</span></span></button>)}</>
+  return <>{h.py.map(p => <button key={p} className="rd mand" onClick={() => speakZh(h.t)}
+    onPointerEnter={e => { if (hovers(e)) hoverSayZh(h.t) }} onPointerLeave={e => { if (hovers(e)) hoverSayZh(null) }}>
+    <span className="kana">{p}<span className="romaji">Mandarin</span></span></button>)}</>
 }
 
 /** Words with this character, Chinese and Japanese side by side as equals: a pair when the two languages share the word, else one side. */
