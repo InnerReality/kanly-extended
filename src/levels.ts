@@ -62,10 +62,10 @@ export const LEVELS: { label: string; mu: number; T: number }[] = [
   ...D.levels.official.map(o => ({ label: `${o.name}, ${o.n} kanji`, mu: o.mu, T: o.T })),
 ]
 export const BREADTH: { label: string; tau: number }[] = [
-  { label: 'most useful first', tau: 0 },
+  { label: 'most used first', tau: 0 },
   { label: 'a little more varied, 3% slower', tau: 0.25 },
-  { label: 'varied, 10% slower', tau: 0.5 },
-  { label: 'very varied, 25% slower', tau: 1 },
+  { label: 'more varied, 10% slower', tau: 0.5 },
+  { label: 'most varied, 25% slower', tau: 1 },
 ]
 
 /** Two orders of difficulty, both ranks: by curriculum (`level`, what courses teach first) and by frequency

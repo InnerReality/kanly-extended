@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, LEVELS, T, known, startAt } from './levels'
 import { applyKana, loadKana, loadPace, savePace } from './prefs'
+import { explain, hideTip } from './Card'
+import { hovers, tapped } from './pointer'
 
 const r10 = (x: number) => Math.max(0, Math.round(x / 10) * 10)
 /** The level now: how many kanji are known, each card by its chance of recall and the rest by the chance it was known
@@ -12,6 +14,13 @@ const level = (s: Store) => {
   const { meaning: m, reading: r } = known(s)
   return Math.abs(m - r) < 10 ? `about ${r10((m + r) / 2)} kanji` : `about ${r10(m)} kanji by meaning, ${r10(r)} by reading`
 }
+
+/** A setting explained in the app's tooltip: under a mouse, or tapped. */
+const tip = (name: string, words: string) => ({
+  onPointerEnter: (e: React.PointerEvent) => { if (hovers(e)) explain(e, name, words, false) },
+  onPointerLeave: (e: React.PointerEvent) => { if (hovers(e)) hideTip() },
+  onClick: (e: React.MouseEvent) => { if (tapped()) explain(e, name, words, true) },
+})
 
 /** A thing on or off, drawn as the kinds of question are on the learn tab. */
 const Switch = ({ on, flip, label }: { on: boolean; flip: (on: boolean) => void; label: string }) =>
@@ -98,7 +107,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
         <span className="run">{level(store)}{store.start && <span className="said">set to {listed >= 0 ? LEVELS[listed].label.split(', ')[0] : `${r10(store.start.mu)} kanji`}</span>}<button className="lk" onClick={() => setPick(true)}>change</button></span>
         {pick && <Levels set={store.start ? listed : 0}close={() => setPick(false)} begin={begin} />}
       </span>
-      <span className="l">Next kanji</span>
+      <span className="l" {...tip('next kanji', 'Each kanji by how often it appears in text, over the effort to learn it; more variety spreads the order, a little slower.')}>Next kanji</span>
       <span className="c">
         <select value={store.tau ?? 0} aria-label="which kanji comes next" onChange={e => onReplace({ ...store, tau: +e.target.value })}>
           {BREADTH.map(b => <option key={b.tau} value={b.tau}>{b.label}</option>)}
