@@ -58,15 +58,14 @@ a { color: inherit; }
 
 .app { padding: 0 24px 64px; }  /* the bar spans the window; the content keeps its width */
 main { max-width: 992px; margin: 0 auto; }
-header { display: flex; align-items: baseline; gap: 24px; padding: 16px 0 12px; }
+header { display: flex; align-items: baseline; gap: 24px; padding: 10px 0 8px; }
 nav { display: flex; gap: 20px; }
 nav button, .gear { color: var(--muted); font-size: 14px; }
 nav button.on, .gear.on { color: var(--ink); }
-/* settings and source code at the bar's right end, whatever else is shown or hidden */
+/* settings at the bar's right end, whatever else is shown or hidden */
 .end { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 18px; }
 .gear { display: flex; }
-.source { gap: 6px; align-items: center; font-size: 13px; text-decoration: none; }
-@media (hover: hover) { a.gear:hover { color: var(--ink); } }
+@media (hover: hover) { .gear:hover { color: var(--ink); } }
 .reach, .reach span { display: flex; align-items: center; }
 .reach { font-size: 12px; color: var(--muted); gap: 12px; cursor: default; }  /* a figure with a tooltip, as a typeface is: an arrow, not the bar for selecting text */
 .reach span { gap: 4px; }
@@ -529,10 +528,9 @@ svg.drawn .ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-l
 @media (hover: hover) { .frames .rest button:hover { border-color: var(--ink); color: var(--ink); } }
 .frames .n { position: absolute; top: 2px; left: 4px; font: 9px system-ui, sans-serif; color: var(--muted); }
 .sec .count { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
-@media (max-width: 480px) { .source span { display: none; } header, nav { gap: 10px; } .end { gap: 12px; } nav button { font-size: 13px; } }
+@media (max-width: 480px) { header, nav { gap: 10px; } .end { gap: 12px; } nav button { font-size: 13px; } }
 @media (max-width: 420px) { header, nav { gap: 8px; } .end { gap: 10px; } .reach { gap: 8px; } .reach span { gap: 3px; } }
 @media (max-width: 375px) { nav { gap: 5px; } }  /* room for what is known of text, which stays in the bar on any phone */
-@media (max-width: 380px) { .source { display: none; } }
 @media (max-width: 600px) { svg.drawn { width: 150px; height: 150px; } .frames svg { width: 44px; height: 44px; } }
 /* a phone: still one row (stroke order | kanji | readings) to save height, tighter, the kanji giving way if need be */
 .hero { container-type: inline-size; }
@@ -678,7 +676,7 @@ main:has(> .graph-wrap) { max-width: none; }
   .tile-key { font-size: 12px; gap: 3px 9px; }
   .tile-key > * { gap: 3px; }
 }
-@media (max-width: 350px) { header, nav { gap: 7px; } nav button { font-size: 12px; } .source { display: none; } }
+@media (max-width: 350px) { header, nav { gap: 7px; } nav button { font-size: 12px; } }
 @media (max-width: 342px) { nav { gap: 4px; } .end { gap: 6px; } .reach { gap: 6px; font-size: 11px; } .reach span { gap: 2px; } }
 
 /* the Chinese layer and the Assimil lines (Hanzi.tsx) */
