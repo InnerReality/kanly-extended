@@ -104,7 +104,8 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
     ms.current.push(Date.now() - t0.current)
     if (c !== null) {
       setFlash(c)
-      setTimeout(() => { setFlash(null); go(c) }, 280)
+      // a wrong answer stays a moment longer, so the right one can be read
+      setTimeout(() => { setFlash(null); go(c) }, c === el ? 280 : 900)
     } else go(c)
   }
   const go = (c: string | null) => {
