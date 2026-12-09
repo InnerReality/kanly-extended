@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, hira, romaji } from './data'
 import { HANZI, speakZh } from './hanzi'
-import { Trio } from './Hanzi'
+import { Trio } from './HanziCard'
 import { levelOf } from './levels'
 import { fmtKun } from './Card'
 import { hoverSay } from './speech'

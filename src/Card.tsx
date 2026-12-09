@@ -1,4 +1,4 @@
-import { AssimilLines, Mandarin, MiddleChinese, Trio, WordPairs } from './Hanzi'
+import { AssimilLines, Mandarin, MiddleChinese, Trio, WordPairs } from './HanziCard'
 import { HANZI } from './hanzi'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, RANK, extraStrokes, gloss, hira, isKanji, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
