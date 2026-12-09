@@ -51,10 +51,14 @@ if (typeof speechSynthesis !== 'undefined') { pick(); speechSynthesis.addEventLi
 export function speakZh(text: string) {
   if (NATIVE && text) { nativeSay(text, 'zh-TW', 0.85); return }
   if (!('speechSynthesis' in window) || !text) return
+  if (!zhVoice) pick()  // voices may have loaded since the first pick
+  // no Chinese voice: the browser would fall back to the default (often the Japanese voice here),
+  // so stay silent rather than read Chinese with a Japanese pronunciation
+  if (!zhVoice) return
   speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
   u.lang = 'zh-TW'
-  if (zhVoice) u.voice = zhVoice
+  u.voice = zhVoice
   u.rate = 0.85
   speechSynthesis.speak(u)
 }
