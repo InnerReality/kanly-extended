@@ -4,6 +4,7 @@ import { HANZI, LINES, TATOEBA, sayLine, type Line } from './hanzi'
 import { KANJI } from './data'
 import type { Store } from './srs'
 import { knows } from './Card'
+import { loadRomaji } from './prefs'
 
 const HAN = /[㐀-鿿]/
 /** Each Chinese form (traditional, simplified) to its Japanese kanji, to ask whether a Chinese character is known. */
@@ -65,9 +66,9 @@ function JpText({ l, store, el }: { l: Line; store: Store; el: string }) {
 /** A sentence from the courses, heard and read; what it says is picked among four. Characters not yet known are shown
  * faint, with their reading over them (Japanese) or the whole line's pinyin under it (Chinese), and "help" shows the
  * reading of the whole line at no cost. A miss is answered with its pronunciation: the line's own reading, heard on
- * its button — the pinyin of a Chinese line, the romaji of a Japanese one, and for a Japanese line the readings of
- * the characters of the sentence that are not learned yet. A miss is not held against the kanji: its own question
- * follows, and that answer is the one that counts. */
+ * its button — the pinyin of a Chinese line, and of a Japanese one its romaji where the setting allows it (prefs.ts,
+ * loadRomaji) or, where it does not, the readings in kana of the characters of the sentence that are not learned yet.
+ * A miss is not held against the kanji: its own question follows, and that answer is the one that counts. */
 export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string; store: Store; onDone: (right: boolean) => void }) {
   const l = LINES[id]
   const opts = useMemo(() => shuffle([l.en, ...others(id)]), [id])
@@ -92,18 +93,24 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
   const miss = picked !== null && !right
   // the readings of a Japanese line's characters that are not learned yet, from its furigana: how the sentence reads them
   const unk = l.c === 'jp' ? (l.ruby ?? []).filter(([b]) => [...b].some(c => HAN.test(c) && !isKnown(store, c))).map(([b, r]) => `${b} ${r}`) : []
+  // the line's own reading as text: the pinyin of a Chinese one; for a Japanese one its romaji where the setting allows
+  // it, and where it does not the readings of its unlearned characters in kana, which is all there is to say then
+  const rom = loadRomaji()
+  const rd = l.c === 'cn' || rom ? l.rd : ''   // the line's own reading as text: pinyin, or the romaji where allowed
+  const kana = unk.join(' · ')                 // the readings of its unlearned characters, in kana
+  const said = rd || kana                      // what stands where the romaji is off, and what "show reading" says
   return (
     <div className="quiz sentence-quiz">
       <div className={'sprompt ' + l.c}>
         <button className="play" onClick={() => sayLine(l)} aria-label="play again">▶</button>
         <span className="stext">{l.c === 'jp' ? <JpText l={l} store={store} el={el} /> : [...textOf(l)].map((c, i) => <span key={i} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : ''}>{c}</span>)}</span>
       </div>
-      {!miss && (help || (l.c === 'cn' && unknown)) && <p className="srd">{l.rd}</p>}
+      {!miss && said && (help || (l.c === 'cn' && unknown)) && <p className="srd">{said}</p>}
       {miss && (
         <div className="srd said">
           <button className="play" disabled={!l.a && !l.tb} onClick={() => sayLine(l)} aria-label={l.a ? 'hear the recording' : 'hear it read aloud'}>{l.a || l.tb ? '▶' : '·'}</button>
-          <span className="rdtext">{l.rd}</span>
-          {unk.length > 0 && <span className="rdunk">{unk.join(' · ')}</span>}
+          {rd && <span className="rdtext">{rd}</span>}
+          {kana && <span className="rdunk">{kana}</span>}
         </div>
       )}
       <p className="sub">What does it say?</p>
@@ -115,7 +122,7 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
         ))}
       </div>
       <div className="grade">
-        {!picked ? (!help && <button className="next quiet" onClick={() => setHelp(true)}>show reading <span className="key">H</span></button>)
+        {!picked ? (said && !help && <button className="next quiet" onClick={() => setHelp(true)}>show reading <span className="key">H</span></button>)
           : <button className={'next ' + (right ? 'good' : 'bad')} onClick={() => onDone(right)}>{right ? 'next' : 'ask the kanji instead'} <span className="key">↵</span></button>}
       </div>
       {unknown && !picked && <p className="sub small">Faint characters aren’t learned yet: they come with their reading, and a miss here isn’t counted against you.</p>}

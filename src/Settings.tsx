@@ -102,8 +102,8 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
       </span>
       <span className="l">Romaji</span>
       <span className="c">
-        <Switch on={rom} label="the romaji under a reading in a question" flip={on => { setRom(on); saveRomaji(on); track('romaji', { on }) }} />
-        <span className="said">{rom ? 'under each reading offered' : 'the readings in kana only'}</span>
+        <Switch on={rom} label="the romaji of a Japanese reading" flip={on => { setRom(on); saveRomaji(on); track('romaji', { on }) }} />
+        <span className="said">{rom ? 'on the card, in a question, and under a sentence' : 'the readings in kana only'}</span>
       </span>
       <span className="l">Read aloud</span>
       <span className="c">

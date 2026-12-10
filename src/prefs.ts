@@ -17,9 +17,11 @@ export function applyKana(on: boolean) {
   try { on ? localStorage.removeItem(KANA) : localStorage.setItem(KANA, '0') } catch {}
 }
 
-/** Whether the romaji stands under a reading in a question's options. Where it was never set, it follows the kana
- * question asked at the start (Kana.tsx, kanaKnown): said to read hiragana or katakana already, the romaji is off;
- * not said, it is on, the reading being shown in romaji as well as in kana. */
+/** Whether the romaji stands under a Japanese reading, wherever one is said: on the card, in a question's options,
+ * under a sentence, and in the tooltip of a reading. It is read where it was never set from the kana question asked
+ * at the start (Kana.tsx, kanaKnown): said to read hiragana or katakana already, the romaji is off; not said, it is on,
+ * the reading being shown in romaji as well as in kana. A search still answers romaji (Browse.tsx, rank): the letters
+ * are matched against the reading whether or not it is shown. */
 const ROM = 'kanly/romaji'
 export const loadRomaji = (): boolean => { try { const v = localStorage.getItem(ROM); return v === null ? !kanaKnown() : v === '1' } catch { return true } }
 export const saveRomaji = (on: boolean) => { try { localStorage.setItem(ROM, on ? '1' : '0') } catch {} }

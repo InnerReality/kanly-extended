@@ -9,6 +9,7 @@ import { Faces } from './Faces'
 import { hoverSay, speak, spoken } from './speech'
 import { hovers, tapped } from './pointer'
 import { notes, setNote } from './notes'
+import { loadRomaji } from './prefs'
 import { Animated, Strokes } from './Strokes'
 
 type Open = (el: string) => void
@@ -98,6 +99,8 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
   // a character beyond jōyō shows the Japanese readings Japanese words read (禾 カ), and none where no word does
   // (麼 ビ): its row is then the Mandarin alone — 麼 ma
   // its romaji shows under a reading while a mouse is on it; after a tap, for a few seconds (which tap: to show it anew)
+  // and only where the setting allows it (prefs.ts, loadRomaji): off, the reading stands in kana alone
+  const rom = loadRomaji()
   const [said, setSaid] = useState<[string, number] | null>(null)
   const isOn = (r: string) => /^[ァ-ヶー]+$/.test(r)
   const say = (r: string) => isOn(r) ? hira(r) : r.replace('.', '')  // the voice says ほう right but ホウ as "horu"
@@ -107,7 +110,7 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
       <div className="row">{jpReadings(ch).map(({ r, share }) => (
         <button key={r} className={'rd' + (k.written && share < RARE ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
           onClick={e => { speak(say(r)); if (tapped()) { setSaid([r, Date.now()]); showReading(e, ch, r, true) } }} onPointerEnter={e => { if (hovers(e)) { setHover?.(r); hoverSay(say(r)); showReading(e, ch, r, false) } }} onPointerLeave={e => { if (hovers(e)) { setHover?.(null); hoverSay(null); hideTip() } }}>
-          <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))} {romaji(r)}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
+          <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))}{rom && ` ${romaji(r)}`}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
         </button>
       ))}</div>
       <div className="row">{last}</div>
@@ -161,15 +164,16 @@ export function explain(e: React.SyntheticEvent<Element>, name: string, words: s
   showTip({ c: name, sense: words, word: true, text: true, at: e.currentTarget, x: r.left + r.width / 2, y: r.top, below: r.bottom, tap })
 }
 
-/** A reading's tooltip, on its kanji's card: the reading, its romaji under it, and last, in grey, which kind it is (on,
- * from Chinese, written in katakana; kun, the Japanese word) and how much of the kanji in text is read so: the figure
- * beside the reading, which counts each of the card's words as often as it is used. */
+/** A reading's tooltip, on its kanji's card: the reading, its romaji under it where the setting allows it (prefs.ts),
+ * and last, in grey, which kind it is (on, from Chinese, written in katakana; kun, the Japanese word) and how much of
+ * the kanji in text is read so: the figure beside the reading, which counts each of the card's words as often as it
+ * is used. */
 export function showReading(e: React.SyntheticEvent<Element>, ch: string, r: string, tap: boolean) {
   const k = KANJI[ch], share = k.readings.find(x => x.r === r)?.share ?? 0
   const box = e.currentTarget.getBoundingClientRect()
   const kind = /^[ァ-ヶー]+$/.test(r) ? 'on reading' : 'kun reading'
   const how = kind + (!k.written ? '' : share >= 0.01 ? `, ${Math.round(share * 100)}% of ${ch} in text` : ', rare')
-  showTip({ c: bare(r).replace('.', ''), sense: romaji(r), reading: how, word: true, at: e.currentTarget, x: box.left + box.width / 2, y: box.top, below: box.bottom, tap })
+  showTip({ c: bare(r).replace('.', ''), sense: loadRomaji() ? romaji(r) : undefined, reading: how, word: true, at: e.currentTarget, x: box.left + box.width / 2, y: box.top, below: box.bottom, tap })
 }
 
 /** Its main readings as plain text, for a tooltip: ジン、ニン or き、こ. */
@@ -248,8 +252,10 @@ export function WordRow({ w, ch, dim, open, skip, quiet }: { w: Word; ch: string
   const [seen, setSeen] = useState(false)  // clicked or tapped: its reading stays on show where readings are hidden (settings)
   let n = 0  // which kanji of the word, for its sense here
   let before = '', meant: string | undefined  // the kanji last set and what it means here, for a 々 after it
+  const rom = loadRomaji()
   const sense = () => w.senses?.[n++]
-  // what the parts say, from what each kanji means in the word, with kana between kanji in romaji: 思い出 think-(i)-out;
+  // what the parts say, from what each kanji means in the word, with kana between kanji — in romaji where the setting
+  // allows it, else in the kana themselves: 思い出 think-(i)-out, think-(い)-out;
   // also for a word read as a whole (今日 now-day); kanji there for their sound alone are one (sound): 富士山 (sound)-mountain
   const lit = (() => {
     const han = (c: string) => /[\u4e00-\u9fff々]/.test(c)  // as the senses count them
@@ -258,7 +264,7 @@ export function WordRow({ w, ch, dim, open, skip, quiet }: { w: Word; ch: string
     let k = 0
     w.furigana.forEach(([part], i) => {
       if (![...part].some(han)) {
-        if (w.furigana.slice(i + 1).some(([p]) => [...p].some(han)) && out.length) out.push(`(${romaji(part, false)})`)
+        if (w.furigana.slice(i + 1).some(([p]) => [...p].some(han)) && out.length) out.push(`(${rom ? romaji(part, false) : part})`)
         return
       }
       for (const c of part) if (han(c)) {

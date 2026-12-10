@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { HANZI, LINES, TATOEBA, hoverSayZh, sayLine, speakZh, type Line } from './hanzi'
 import { romaji, type Word } from './data'
 import { speak } from './speech'
+import { loadRomaji } from './prefs'
 import { showTip, hideTip } from './Card'
 import { hovers } from './pointer'
 import rawMC from './data/mc.json'
@@ -29,8 +30,11 @@ function Ruby({ text, ruby, chars }: { text: string; ruby?: [string, string][]; 
   return <>{out}</>
 }
 
+/** One line of a course or of Tatoeba: heard, read, and said — the pinyin of a Chinese one, and of a Japanese one its
+ * romaji where the setting allows it (prefs.ts, loadRomaji), the kana alone where it does not. */
 function LineRow({ id, chars }: { id: string; chars: string[] }) {
   const l: Line = LINES[id]
+  const rom = loadRomaji()
   const [open, setOpen] = useState(false)
   return (
     <li className={'aline ' + l.c}>
@@ -39,7 +43,7 @@ function LineRow({ id, chars }: { id: string; chars: string[] }) {
         <div className={'atext ' + l.c} onClick={() => setOpen(!open)}>
           {l.c === 'cn' ? <Mark text={l.trad ?? l.text} chars={chars} /> : <Ruby text={l.text} ruby={l.ruby} chars={chars} />}
         </div>
-        <div className="ard">{l.rd}</div>
+        {(l.c === 'cn' || rom) && <div className="ard">{l.rd}</div>}
         <div className="aen">{l.en}{!!l.notes?.length && !open && <span className="where" style={{ whiteSpace: "nowrap" }}> {l.notes.length} note{l.notes.length > 1 ? 's' : ''}</span>}</div>
         {open && <div className="amore">
           {l.c === 'cn' && l.trad !== l.text && <div className="ard">simplified: <Mark text={l.text} chars={chars} /></div>}
@@ -93,7 +97,9 @@ export function WordPairs({ el, jp, limit, more, toggle }: { el: string; jp: Wor
   const zw = h ? (moreZh ? h.zw : h.zw.slice(0, 5)) : []
   const Zh = ({ w }: { w: NonNullable<typeof h>['zw'][number] }) => <button className="pw zh" onClick={() => speakZh(w.t)} title={w.s !== w.t ? 'simplified ' + w.s : undefined}>
     <ruby><Mark text={w.t} chars={chars} /><rt>{w.p}</rt></ruby></button>
-  const Jp = ({ w, r }: { w: string; r: string }) => <button className="pw" onClick={() => speak(r)} title={romaji(r)}>
+  // a Japanese word's reading in romaji stands in its title where the setting allows it (prefs.ts, loadRomaji)
+  const rom = loadRomaji()
+  const Jp = ({ w, r }: { w: string; r: string }) => <button className="pw" onClick={() => speak(r)} title={rom ? romaji(r) : undefined}>
     <ruby><Mark text={w} chars={chars} /><rt>{r}</rt></ruby></button>
   const none = <span className="pnone" />
   const rows: React.ReactNode[] = []
