@@ -32,9 +32,10 @@ const shapes = (g: Drawing) => g.d.map((d, i) => outline(d, g.t?.[i]))
 /** A name for the shapes of one drawing on the page, to refer to them by (clip-path, use). */
 const useName = () => 'k' + useId().replace(/[^a-zA-Z0-9]/g, '')
 
-/** The element drawn stroke by stroke, fast, over a faint copy of itself; click to draw it again. What moves is a
- * wide line along the middle of each stroke, seen only through the stroke's shape. The card has it, and a question
- * about a kanji (Quiz.tsx): what is asked is the kanji as it is written, the same shape on every device. */
+/** The element drawn stroke by stroke, at the pace of a hand writing it, over a faint copy of itself; click to draw
+ * it again. What moves is a wide line along the middle of each stroke, seen only through the stroke's shape. The
+ * card has it, and a question about a kanji (Quiz.tsx): what is asked is the kanji as it is written, the same shape
+ * on every device. */
 export function Animated({ el, className }: { el: string; className?: string }) {
   const g = useDrawing(el)
   const ref = useRef<SVGSVGElement>(null)
@@ -47,11 +48,11 @@ export function Animated({ el, className }: { el: string; className?: string }) 
     const slow = loadPace()
     const anims = paths.map(p => {
       const len = p.getTotalLength()
-      const ms = (50 + len * 1.4) * slow  // a stroke across the box takes about a fifth of a second, at the speed set (settings)
+      const ms = (60 + len * 1.9) * slow  // a stroke across the box takes about a quarter of a second, at the speed set (settings)
       // the gap is longer than the stroke and the line starts a little before it: its round end would show otherwise
       p.style.strokeDasharray = `${len} ${len + 2 * WIDEST}`
       const a = p.animate([{ strokeDashoffset: len + WIDEST }, { strokeDashoffset: 0 }], { duration: ms, delay: t, fill: 'both', easing: 'ease-in-out' })
-      t += ms + 30 * slow
+      t += ms + 40 * slow
       return a
     })
     return () => anims.forEach(a => a.cancel())
@@ -70,21 +71,17 @@ export function Animated({ el, className }: { el: string; className?: string }) 
   )
 }
 
-/** Stroke order as frames: each frame adds one stroke (in ink, a dot where it starts) to the ones before (grey).
- * Beside the kanji (compact) they are one column of five; with more strokes the fifth box says how many more there
- * are (+25) and a click on it shows them all, the more strokes the smaller the frames (style.css), so that 29 fit
- * where 10 do. Under the kanji (the two-column card) there is room for all of them, and all are shown. */
-export function StrokeOrder({ el, compact }: { el: string; compact?: boolean }) {
+/** Stroke order as frames: each frame adds one stroke (in ink, a dot where it starts) to the ones before (grey),
+ * every stroke of the kanji, wrapped and centred under its drawing (style.css). */
+export function StrokeOrder({ el }: { el: string }) {
   const g = useDrawing(el)
   const name = useName()
-  const [all, setAll] = useState(false)
   if (!g || g.d.length < 2) return null
-  const capped = !!compact && !all && g.d.length > 5
   const vb = viewBox(g)
   const [bx, by, side] = g.box ?? [0, 0, 109]
   const r = side / 109
   const frames = (
-      <ol className={'frames' + (compact ? ' compact' : '') + (capped ? ' capped' : '')} aria-label={`stroke order, ${g.d.length} strokes`}>
+      <ol className="frames" aria-label={`stroke order, ${g.d.length} strokes`}>
         {g.d.map((d, i) => {
           const [x, y] = start(d)
           return (
@@ -102,8 +99,23 @@ export function StrokeOrder({ el, compact }: { el: string; compact?: boolean }) 
             </li>
           )
         })}
-        {capped && <li className="rest"><button onClick={() => { track('strokes', { el }); setAll(true) }} aria-label={`show the other ${g.d.length - 4} strokes`}>+{g.d.length - 4}</button></li>}
       </ol>
   )
-  return compact ? frames : <section><h3 className="sec">stroke order <span className="count">{g.d.length} strokes</span></h3>{frames}</section>
+  return frames
+}
+
+/** The strokes of the kanji behind a button under its drawing: they are many small pictures, so they wait for the
+ * button, which says how many strokes there are; clicked once more they are hidden again. */
+export function Strokes({ el }: { el: string }) {
+  const g = useDrawing(el)
+  const [open, setOpen] = useState(false)
+  if (!g || g.d.length < 2) return null
+  return (
+    <div className="strokes">
+      <button className="expand" aria-expanded={open} onClick={() => { track('strokes', { el, all: !open }); setOpen(!open) }}>
+        {open ? 'hide the strokes' : `${g.d.length} strokes`}
+      </button>
+      {open && <StrokeOrder el={el} />}
+    </div>
+  )
 }

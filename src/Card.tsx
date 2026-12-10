@@ -9,7 +9,7 @@ import { Faces } from './Faces'
 import { hoverSay, speak, spoken } from './speech'
 import { hovers, tapped } from './pointer'
 import { notes, setNote } from './notes'
-import { Animated, StrokeOrder } from './Strokes'
+import { Animated, Strokes } from './Strokes'
 
 type Open = (el: string) => void
 
@@ -419,10 +419,11 @@ export function Card({ el, store, open, autoSpeak = false, got, word }: { el: st
       {asked && <ul className="words asked"><WordRow w={asked} ch={el} open={open} skip={el} /></ul>}
       <div className="hero">
         {k && <Popularity ch={el} />}
+        {/* the kanji drawn, its readings under it, and its strokes behind a button: one centred column */}
         <div className="top">
-          <StrokeOrder key={'order ' + el} el={el} compact />
           {HANZI[el] ? <Trio el={el} /> : <Animated key={el} el={el} className="big" />}
           {k && <Readings ch={el} hover={hover} setHover={setHover} className={'aside' + (got?.reading ? ' got' : '')} first={<Mandarin el={el} />} last={<MiddleChinese el={el} />} />}
+          {k && <Strokes el={el} />}
         </div>
         <h2 className={got?.meaning ? 'got' : ''}><Faces el={el} />{gloss(el)}</h2>
         {k ? <p className="also">{k.means ? k.means.map(([m, alone]) => alone ? m : `(${m})`).join(', ') : k.also.join(', ')}</p>

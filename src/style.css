@@ -109,15 +109,10 @@ nav button.on, .gear.on { color: var(--ink); }
 .ktip.face b { font-size: 56px; }
 .ktip.face .km { color: var(--muted); }  /* what the face is, in grey as its name is: the kanji is what is looked at */
 .popular { position: absolute; right: 0; top: 0; font-size: 12px; color: var(--muted); line-height: 1.4; white-space: nowrap; }
-/* stroke order | the kanji | its readings, in one row: the kanji in the middle of the card, stroke order flush
-   with the left edge, the readings with the right one (under the rank and share, one line set the same way).
-   The kanji hangs from the top of the row: many readings beside it make the row taller and leave the kanji where
-   it is on every card */
-.hero .top { align-self: stretch; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 24px; }
-.hero .top > .frames { grid-column: 1; justify-self: start; }
-.hero .top > .big { grid-column: 2; align-self: start; }
-.hero .top > .readings { grid-column: 3; justify-self: end; align-self: start; }
-.readings.aside { margin: 24px 0 0; flex-direction: column; align-items: flex-end; row-gap: 12px; font-size: 19px; max-width: none; }
+/* the kanji drawn, its readings under it and its strokes behind a button: one column, centred on the card, so the
+   drawing is what is looked at and nothing beside it moves the layout */
+.hero .top { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.readings.aside { margin: 0; flex-direction: column; align-items: center; row-gap: 8px; font-size: 19px; max-width: none; }
 .got { animation: got 5s ease-in; }
 .readings.got .rd { animation: got 5s ease-in; }
 @keyframes got { from { color: var(--good); } }
@@ -523,20 +518,13 @@ svg.drawn .ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-l
 .frames .now { fill: var(--ink); stroke: var(--ink); }
 .frames .start { fill: var(--accent); stroke: none; }
 .frames .guide { stroke: var(--faint); stroke-width: .8; stroke-dasharray: 3 3; }
-/* beside the kanji: columns of five, all the strokes; from 16 strokes on the frames shrink, and from 21 a column
-   takes six, so that the 29 of 鬱 take the room the 10 of 時 do */
-.frames.compact { --f: 34px; --rows: 5; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); gap: 4px; }
-.frames.compact svg { width: var(--f); height: var(--f); }
-.frames.compact:has(li:nth-child(16)) { --f: 30px; }
-.frames.compact:has(li:nth-child(21)) { --f: 28px; --rows: 6; }
-.frames.compact .n { display: none; }
-/* one column of five; with more strokes the fifth box is how many more, and opens them */
-.frames.compact.capped li:nth-child(n+5):not(.rest) { display: none; }
-.hero .frames.compact.capped { --f: 34px; --rows: 5; }
-.hero .frames.compact.capped use { stroke-width: 2; }
-.frames .rest button { display: block; width: var(--f); height: var(--f); padding: 0; box-sizing: border-box; border: 1px solid var(--faint); border-radius: 6px; font-size: 12px; color: var(--muted); }
-.frames .rest button:focus-visible { border-color: var(--ink); outline: none; }
-@media (hover: hover) { .frames .rest button:hover { border-color: var(--ink); color: var(--ink); } }
+/* the strokes behind a button under the drawing: the button says how many there are, and the frames add one stroke
+   at a time to the ones before, wrapped and centred under it (the 29 of 鬱 take the room the 10 of 時 do not) */
+.strokes { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.strokes .frames { justify-content: center; max-width: 430px; }
+.expand { font: 14px system-ui, sans-serif; color: var(--muted); border: 1px solid var(--faint); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+.expand:focus-visible { border-color: var(--ink); outline: none; }
+@media (hover: hover) { .expand:hover { border-color: var(--ink); color: var(--ink); } }
 .frames .n { position: absolute; top: 2px; left: 4px; font: 9px system-ui, sans-serif; color: var(--muted); }
 .sec .count { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
 @media (max-width: 480px) { header, nav { gap: 10px; } .end { gap: 12px; } nav button { font-size: 13px; } }
@@ -565,24 +553,8 @@ svg.drawn .ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-l
   .words { row-gap: 2px; }
   .words .w { line-height: 1.55; }
 }
-/* desktop, two columns: the kanji's column is narrow beside the side panel, so its readings and stroke order go
-   below it, as on a phone, with the frames a little larger; a phone and a tablet keep them on the sides */
 @media (min-width: 900px) {
-  main .hero .top { display: flex; flex-direction: column; gap: 12px; }
-  main .hero .top .big { order: -1; align-self: center; }
-  main .hero .top > .readings { align-self: center; }
-  main .readings.aside { margin: 0; flex-direction: row; justify-content: center; align-items: baseline; max-width: 420px; }
-  /* under the kanji: one row to 10 strokes, two beyond */
-  main .frames.compact { --f: 38px; order: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 430px; }
-  main .frames.compact:has(li:nth-child(11)) { --f: 38px; }
-  main .frames.compact:has(li:nth-child(21)) { --f: 24px; }
   main .hero h2 { margin-top: 14px; }
-  /* all of them here: the box that opens the rest is not shown, and the sizes are those of the full set */
-  main .hero .frames.compact.capped li:nth-child(n):not(.rest) { display: block; }
-  main .hero .frames.compact.capped { --f: 38px; }
-  main .hero .frames.compact.capped:has(li:nth-child(22)) { --f: 24px; }
-  main .hero .frames.compact.capped:has(li:nth-child(17)) use { stroke-width: 4; }
-  main .frames.compact .rest { display: none; }
 }
 /* romaji under a reading, very small: while a mouse is on it, or for a few seconds after a tap */
 .rd .kana { position: relative; }
@@ -780,15 +752,8 @@ main:has(> .graph-wrap) { max-width: none; }
 .trio .tch.zh { font-family: "Noto Serif TC", "Songti TC", var(--serif); }
 .trio .tch.zhs { font-family: "Noto Serif SC", "Songti SC", var(--serif); }
 .trio .tl { font-size: 12px; color: var(--muted); }
-.hero .top > .trio { grid-column: 2; align-self: start; }
-
-/* a phone, three forms: they take the first row whole; stroke order and the readings each take a row under them,
-   the readings centred where the kanji is, not set to the right */
+/* a phone, three forms: smaller, so that they and the readings under them fit */
 @container (max-width: 440px) {
-  .hero .top:has(> .trio) { grid-template-columns: 1fr 1fr; grid-template-areas: "trio trio" "frames frames" "rd rd"; row-gap: 6px; }
-  .hero .top > .trio { grid-area: trio; justify-self: center; margin-top: 18px; }
-  .hero .top:has(> .trio) > .frames { grid-area: frames; align-self: start; }
-  .hero .top:has(> .trio) > .readings { grid-area: rd; justify-self: center; align-items: center; margin-top: 4px; row-gap: 14px; }
   .trio .tch { font-size: 78px; }
   .trio { gap: 14px; }
 }
