@@ -74,13 +74,15 @@ export function MiddleChinese({ el }: { el: string }) {
     <span className="kana">{x.b}<span className="romaji">{x.f}</span></span></button>)}</>
 }
 
-/** The Mandarin reading, first in the row of readings. A mouse resting on it says it, as a Japanese reading does. */
+/** The Mandarin reading, first in the row of readings: one of them, the first (麼 má), the others in its title — four
+ * boxes each labelled "Mandarin" overlapped one another. A mouse resting on it says it, as a Japanese reading does. */
 export function Mandarin({ el }: { el: string }) {
   const h = HANZI[el]
-  if (!h) return null
-  return <>{h.py.map(p => <button key={p} className="rd mand" onClick={() => speakZh(h.t)}
+  if (!h?.py.length) return null
+  const [p, ...rest] = h.py
+  return <button className="rd mand" onClick={() => speakZh(h.t)} title={rest.length ? 'also ' + rest.join(', ') : undefined}
     onPointerEnter={e => { if (hovers(e)) hoverSayZh(h.t) }} onPointerLeave={e => { if (hovers(e)) hoverSayZh(null) }}>
-    <span className="kana">{p}<span className="romaji">Mandarin</span></span></button>)}</>
+    <span className="kana">{p}<span className="romaji">Mandarin</span></span></button>
 }
 
 /** Words with this character, Chinese and Japanese side by side as equals: a pair when the two languages share the word, else one side. */
