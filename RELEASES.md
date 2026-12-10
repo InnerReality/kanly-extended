@@ -6,6 +6,13 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.2
+
+- The romaji setting now governs every Japanese reading — the card's readings, the tooltip of a reading, the letters between a word's parts, a Japanese word's title, the lines on a card, and a sentence's quiz and description: where it is off, the reading stands in kana alone, and a search still answers romaji whether or not it is shown.
+- The next button sits at the top right of the learn screen.
+- On a phone the bar's own nav is dropped, since the drawer lists every screen, and its icons are enlarged.
+- The level is now an interval, not a point: it is shown as "± n on k answers", and the queue aims below and above it, collapsing onto it as answers come in.
+
 ## 0.2.1
 
 The next button in one place on every screen, and the repository holding only the app's own files.
