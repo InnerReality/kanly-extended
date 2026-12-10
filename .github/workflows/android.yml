@@ -2,6 +2,8 @@
 # Each build is published as a release tagged v<package.json version>+<short commit>, with the .apk as its asset:
 # Releases → the newest one → app-debug.apk. A release outlives an artifact (which keeps 30 days), and the tag follows
 # the commit, so a push and a hand-started run of the same commit land on one release instead of two.
+# Its words come from RELEASES.md, the section under that version's heading — what changed in prose, written when the
+# version is bumped (node scripts/bump.mjs --notes "…"); a version with no section falls back to its commits.
 name: android
 on:
   push:
@@ -18,7 +20,7 @@ jobs:
       # "will no longer receive updates". pnpm/action-setup reads the version from package.json's packageManager.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0  # the history and the tags of the releases, so the notes say what changed since the last one
+          fetch-depth: 0  # the history and the tags of the releases, for the commits a version has no words for
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -50,20 +52,21 @@ jobs:
           version=$(node -p "require('./package.json').version")
           sha=$(git rev-parse --short HEAD)
           tag="v$version+$sha"
-          # what changed since the last release: the tags are the releases, so the notes are not the same on every one
-          prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
-          if [ -n "$prev" ]; then
-            head="$prev"
-            changes=$(git log --no-merges --format='- %s' "$prev..HEAD")
-          else
-            head="this build"
-            changes=$(git log --no-merges --format='- %s' -10 HEAD)
+          # what changed, as written when the version was bumped: the section under this version in RELEASES.md
+          words=$(awk -v v="$version" '/^## /{keep=substr($0,4)==v; next} keep' RELEASES.md 2>/dev/null || true)
+          # no section written for it: say what its commits are, since the tags are the releases
+          if [ -z "$(printf '%s' "$words" | tr -d '[:space:]')" ]; then
+            prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
+            if [ -n "$prev" ]; then
+              words="Since $prev:\n$(git log --no-merges --format='- %s' "$prev..HEAD")"
+            else
+              words=$(git log --no-merges --format='- %s' -10 HEAD)
+            fi
           fi
           cat > notes.md <<EOF
           Android debug build of version $version, from commit $GITHUB_SHA on ${{ github.ref_name }}.
 
-          Since $head:
-          $changes
+          $words
 
           Signed with the repo's own android-debug.keystore (the fingerprint is in this run's log), so a newer .apk
           installs over this one and keeps its progress. Copy it to the phone, tap it, allow installing apps from
