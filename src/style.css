@@ -278,6 +278,14 @@ select:focus-visible { outline: none; border-color: var(--ink); }
 .drawer button.on { color: var(--ink); }
 @media (hover: hover) { .drawer button:hover { color: var(--ink); background: var(--glow); } }
 .drawer .drawer-close { margin-top: auto; font-size: 13px; }
+/* on a phone the drawer lists every screen, so the bar's own menu is dropped and what is left in the bar is the
+   bigger: the drawer's own button, and the two figures of what is known of text (a bulb and a speaker) */
+@media (max-width: 560px) {
+  header > nav { display: none; }
+  .menu-btn, .gear { padding: 8px; }   /* a finger's target */
+  .menu-btn svg { width: 24px; height: 24px; }
+  .reach svg { width: 16px; height: 16px; }
+}
 
 /* peek drawer */
 .peek-bg { position: fixed; inset: 0; background: var(--veil); display: flex; justify-content: flex-end; }
