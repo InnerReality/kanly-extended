@@ -60,14 +60,16 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   )
   return (
     <>
-      {/* the question just asked was the Mandarin one, so the card says the Mandarin (出 chū), not でる */}
-      <div className="revealed"><Card el={id} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} say={which === 'z' ? 'zh' : undefined} /></div>
-      <div className="actions">
+      {/* the button is in the first row above the card, the place a new kanji's next button is in (Learn, Fresh): the
+          same spot whatever the kanji and the screen, and never below the fold on a phone */}
+      <div className="actions top">
         {k ? <button className={'next ' + (passed ? 'good' : 'bad')} onClick={next}>next <span className="key">↵</span></button> : <>
           <button className="next bad" onClick={() => grade(false)}>again <span className="key">1</span></button>
           <button className="next good" onClick={() => grade(true)}>knew it <span className="key">2</span></button>
         </>}
       </div>
+      {/* the question just asked was the Mandarin one, so the card says the Mandarin (出 chū), not でる */}
+      <div className="revealed"><Card el={id} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} say={which === 'z' ? 'zh' : undefined} /></div>
     </>
   )
 }

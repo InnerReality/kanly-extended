@@ -61,7 +61,7 @@ export type Item = Omit<Props, 'setStore'> & { done: (s: Store) => void }
 
 /** Something never seen: a kanji is a quiz first (its meaning among four, then its reading among four), then its card;
  * what the quiz got right was known before, the rest is to learn. A part is shown at once. The next button sits at the
- * top right, above the card, so it is on the screen from the start and never below the fold; what comes next stays
+ * top left, above the card, so it is on the screen from the start and never below the fold; what comes next stays
  * under the card. */
 function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: string; then: string[]; hook?: Sib }) {
   const [res, setRes] = useState<Result | null>(null)
