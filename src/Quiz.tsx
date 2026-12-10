@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, hira, jpReadings, romaji } from './data'
+import { spoken } from './speech'
 import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
@@ -88,7 +89,9 @@ export function Profile({ ch, cols, rom }: { ch: string; cols?: boolean; rom?: b
   return <span className={cols ? 'profile cols' : 'profile'}>{rs.map(({ r, share }) => <span key={r} className="rd">{fmtReading(r)}{rs.length > 1 && <span className="pct">{Math.round(share * 100)}%</span>}{rom && <span className="rj">{romaji(r)}</span>}</span>)}</span>
 }
 
-/** Ask the meaning among 4, then the reading among 4; a part is asked its meaning only. */
+/** Ask the meaning among 4, then the reading among 4; a part is asked its meaning only. "not sure" ("forgot" in a
+ * review) at a pronunciation question marks the right answer and says it aloud, and leaves it on screen a moment
+ * before the question is answered; "new to me" before a new kanji goes straight on, there being nothing to recall. */
 /** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first).
  * A Japanese reading is asked when there is one to ask: a character beyond jōyō whose Japanese words read it (禾 カ). */
 export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean }) {
@@ -105,6 +108,9 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
   const list = opts ? (stage === 'meaning' ? opts.m : stage === 'mandarin' ? opts.z : opts.r) : []
   const t0 = useRef(Date.now())
   const ms = useRef<number[]>([])
+  /** What this question asks, said aloud: the Mandarin of a Mandarin question, the reading the card leads with for a
+   * Japanese one (speech.ts). */
+  const say = () => (stage === 'mandarin' ? speakZh(HANZI[el].t) : spoken(el))
   const pick = (c: string | null) => {
     if (flash) return
     ms.current.push(Date.now() - t0.current)
@@ -112,7 +118,14 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
       setFlash(c)
       // a wrong answer stays a moment longer, so the right one can be read
       setTimeout(() => { setFlash(null); go(c) }, c === el ? 280 : 900)
-    } else go(c)
+    } else if (stage === 'meaning') go(null)
+    else {
+      // "not sure", "forgot": the right answer is marked and said, and left on screen a moment as on a wrong one,
+      // so the question is answered by the pronunciation it asked for rather than skipped over
+      setFlash(el)
+      say()
+      setTimeout(() => { setFlash(null); go(null) }, 900)
+    }
   }
   const go = (c: string | null) => {
     if (stage === 'meaning') {
