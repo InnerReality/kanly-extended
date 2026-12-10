@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { COMP, KANJI, hira, romaji } from './data'
+import { COMP, KANJI, hira, jpReadings, romaji } from './data'
 import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
@@ -53,14 +53,14 @@ export function meaningOptions(ch: string): string[] {
 
 /** The right reading profile and three of kanji that share none of its readings (nor each other's first one). */
 export function readingOptions(ch: string): string[] {
-  if (!KANJI[ch].readings.length) return [ch]  // beyond jōyō, with no Japanese reading at all
-  const mine = new Set(KANJI[ch].readings.map(r => sound(r.r)))
+  if (!jpReadings(ch).length) return [ch]  // no Japanese reading of its own for a word to read (jpReadings)
+  const mine = new Set(jpReadings(ch).map(r => sound(r.r)))
   const out = [ch]
   for (const c of rivals(ch)) {
     if (out.length === 4) break
-    if (KANJI[c].zh || !KANJI[c].readings.length) continue
-    const rs = KANJI[c].readings.map(r => sound(r.r))
-    if (rs.some(r => mine.has(r)) || out.some(x => sound(KANJI[x].readings[0].r) === rs[0])) continue
+    if (!jpReadings(c).length) continue
+    const rs = jpReadings(c).map(r => sound(r.r))
+    if (rs.some(r => mine.has(r)) || out.some(x => sound(jpReadings(x)[0].r) === rs[0])) continue
     out.push(c)
   }
   return shuffle(out)
@@ -84,14 +84,15 @@ const fmtReading = (r: string) => isOn(r) ? r : fmtKun(r)
 
 /** How a kanji sounds: its main readings with their share of use. */
 export function Profile({ ch, cols, rom }: { ch: string; cols?: boolean; rom?: boolean }) {
-  const rs = KANJI[ch].readings.filter((r, i) => i === 0 || r.share >= 0.05).slice(0, 3)
+  const rs = jpReadings(ch).filter((r, i) => i === 0 || r.share >= 0.05).slice(0, 3)
   return <span className={cols ? 'profile cols' : 'profile'}>{rs.map(({ r, share }) => <span key={r} className="rd">{fmtReading(r)}{rs.length > 1 && <span className="pct">{Math.round(share * 100)}%</span>}{rom && <span className="rj">{romaji(r)}</span>}</span>)}</span>
 }
 
 /** Ask the meaning among 4, then the reading among 4; a part is asked its meaning only. */
-/** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first). */
+/** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first).
+ * A Japanese reading is asked when there is one to ask: a character beyond jōyō whose Japanese words read it (禾 カ). */
 export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean }) {
-  const k = KANJI[el], jp = jpAsked && !k?.zh  // beyond jōyō: no Japanese reading to ask
+  const k = KANJI[el], jp = jpAsked && jpReadings(el).length > 0  // no Japanese reading of its own to ask
   const [meaning, setMeaning] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)  // the option just picked, shown right or wrong for a moment
   const askZh = zh && !!k && !!HANZI[el]?.py.length

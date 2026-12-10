@@ -1,7 +1,7 @@
 import { AssimilLines, Mandarin, MiddleChinese, Trio, WordPairs } from './HanziCard'
 import { HANZI } from './hanzi'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { COMP, KANJI, RANK, extraStrokes, gloss, hira, isKanji, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
+import { COMP, KANJI, RANK, extraStrokes, gloss, hira, isKanji, jpReadings, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
 import type { Store } from './srs'
 import { marks, standing } from './levels'
 import { track } from './track'
@@ -91,11 +91,12 @@ export const fmtKun = (r: string) => {
  * most important first, each with its share among the card's words, the reading of the kanji on its own in red),
  * and the Middle Chinese reconstruction (row 3). A row with nothing in it takes no room. Click or tap one to hear it;
  * a mouse resting on it also says it and shows the words that use it; under a mouse or tapped it has the app's
- * tooltip, which says the share in words. */
+ * tooltip, which says the share in words. A character beyond jōyō shows the Japanese readings only where Japanese
+ * words read them (jpReadings): 禾 カ, and nothing of 麼 ビ. */
 export function Readings({ ch, hover, setHover, className, first, last }: { ch: string; hover?: string | null; setHover?: (r: string | null) => void; className?: string; first?: React.ReactNode; last?: React.ReactNode }) {
   const k = KANJI[ch]
-  // a Chinese character (zh) has no Japanese reading to learn: the app asks its meaning and its Mandarin reading,
-  // never the Japanese one (build_extra.py), so its row is the Mandarin alone — 麼 ma, not 麼 ビ
+  // a character beyond jōyō shows the Japanese readings Japanese words read (禾 カ), and none where no word does
+  // (麼 ビ): its row is then the Mandarin alone — 麼 ma
   // its romaji shows under a reading while a mouse is on it; after a tap, for a few seconds (which tap: to show it anew)
   const [said, setSaid] = useState<[string, number] | null>(null)
   const isOn = (r: string) => /^[ァ-ヶー]+$/.test(r)
@@ -103,7 +104,7 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
   return (
     <div className={'readings' + (className ? ' ' + className : '')}>
       <div className="row">{first}</div>
-      <div className="row">{(k.zh ? [] : k.readings).map(({ r, share }) => (
+      <div className="row">{jpReadings(ch).map(({ r, share }) => (
         <button key={r} className={'rd' + (k.written && share < 0.05 ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
           onClick={e => { speak(say(r)); if (tapped()) { setSaid([r, Date.now()]); showReading(e, ch, r, true) } }} onPointerEnter={e => { if (hovers(e)) { setHover?.(r); hoverSay(say(r)); showReading(e, ch, r, false) } }} onPointerLeave={e => { if (hovers(e)) { setHover?.(null); hoverSay(null); hideTip() } }}>
           <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))} {romaji(r)}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
@@ -172,9 +173,9 @@ export function showReading(e: React.SyntheticEvent<Element>, ch: string, r: str
 }
 
 /** Its main readings as plain text, for a tooltip: ジン、ニン or き、こ. */
-/** The readings named under a kanji elsewhere (a tile, a text): its first two. Nothing for a Chinese character (zh):
- * its readings are KANJIDIC's with no share of use, and 麼 ビ is not a pronunciation anyone needs. */
-export const mainReadings = (c: string) => KANJI[c]?.zh ? '' : KANJI[c]?.readings.slice(0, 2).map(({ r }) => bare(r).replace('.', '')).join('、')
+/** The readings named under a kanji elsewhere (a tile, a text): its first two. Nothing where no Japanese word reads
+ * the kanji (麼 ビ): KANJIDIC's reading alone is not a pronunciation anyone needs. */
+export const mainReadings = (c: string) => jpReadings(c).slice(0, 2).map(({ r }) => bare(r).replace('.', '')).join('、')
 
 /** One floating tooltip for the whole app, placed above the kanji a mouse is over, or the one last tapped. */
 export function TipLayer() {

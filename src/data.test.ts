@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { KANJI, ORDER, POS, extraStrokes, gloss, lookalikes, soundFamily } from './data'
+import { KANJI, ORDER, POS, extraStrokes, gloss, hasJp, jpReadings, lookalikes, soundFamily } from './data'
 
 describe('data', () => {
   it('teaches every part before the kanji that uses it (single strokes such as 乙 aside)', () => {
@@ -31,5 +31,13 @@ describe('data', () => {
     const alike = lookalikes('待').map(l => l.ch)
     expect(alike).toContain('持')
     expect(alike).toContain('時')
+  })
+  it('keeps a Japanese reading a Japanese word reads, and leaves out one no word reads', () => {
+    expect(jpReadings('清').map(r => r.r)).toEqual(KANJI['清'].readings.map(r => r.r))  // jōyō: all of them
+    expect(jpReadings('禾').map(r => r.r)).toEqual(['カ'])  // 禾本科 カホンか, 禾穀類 かこくるい
+    expect(jpReadings('麼')).toEqual([])  // ビ is KANJIDIC's alone, in no Japanese word
+    expect(hasJp('禾')).toBe(true)
+    expect(hasJp('麼')).toBe(false)
+    expect(jpReadings('亻')).toEqual([])  // a part, with no card of its own
   })
 })

@@ -83,6 +83,25 @@ export function soundFamily(ch: string): Family | undefined {
   return KANJI[ch] && walk(KANJI[ch].tree)
 }
 
+/** The Japanese readings of a kanji worth learning, as the card shows them and the questions ask them: all of a jōyō
+ * kanji's, and for a character beyond jōyō (zh) only those its own Japanese words read — 禾 カ in 禾本科 カホンか and
+ * 禾穀類 かこくるい, so カ stays. A reading no Japanese word uses is KANJIDIC's alone (麼 ビ): not a pronunciation
+ * anyone needs, so it is left out of the card, out of the voice, and out of the questions. */
+export function jpReadings(ch: string): Reading[] {
+  const k = KANJI[ch]
+  if (!k) return []
+  if (!k.zh) return k.readings
+  const words = k.words.map(w => hira(w.r.replace('.', '')))
+  return k.readings.filter(({ r }) => {
+    const kana = hira(r.replace('.', ''))
+    return !!kana && words.some(w => w.includes(kana))
+  })
+}
+
+/** Whether a kanji has a Japanese reading to ask and to say: a jōyō kanji always, a character beyond jōyō only when
+ * Japanese words read it (jpReadings). */
+export const hasJp = (ch: string) => jpReadings(ch).length > 0
+
 /** Strokes of a node not covered by its listed parts: 本 = 木 + 1 stroke. */
 export const extraStrokes = (t: Tree) => t.kids.length ? Math.max(0, t.strokes - t.kids.reduce((a, k) => a + k.strokes, 0)) : 0
 

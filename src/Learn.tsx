@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { KANJI, ORDER } from './data'
+import { KANJI, ORDER, hasJp } from './data'
 import { HANZI } from './hanzi'
 import { answerZh, meet, type Kind, type Store } from './srs'
 import { LEVELS, lam, mu, pOf, pZh, startAt, update, upcoming } from './levels'
@@ -67,7 +67,7 @@ function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: st
   const [res, setRes] = useState<Result | null>(null)
   const commit = () => {
     const meaning = !!res?.meaning, reading = !!res?.reading
-    const fit = KANJI[el] && !KANJI[el].zh ? update(store, el, meaning, reading) : {}
+    const fit = hasJp(el) ? update(store, el, meaning, reading) : {}
     const now = Date.now(), met = meet(store, el, now, meaning, reading, fit, pOf(store, el))
     done(res?.mandarin !== undefined ? answerZh(met, el, !!res.mandarin && meaning, now, pZh(store, el)) : met)
   }

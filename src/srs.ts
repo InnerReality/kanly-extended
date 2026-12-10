@@ -1,4 +1,4 @@
-import { KANJI } from './data'
+import { hasJp } from './data'
 
 export const MIN = 60_000
 export const DAY = 86_400_000
@@ -102,7 +102,7 @@ export function asked(m: Mem, ok: boolean, now: number): Mem {
 export const meet = (s: Store, id: string, now: number, meaning: boolean, reading: boolean, fit: Fit = {}, p = 0.5): Store => {
   const before = (30 + 120 * p) * (0.75 + Math.random())
   const mem = (knew: boolean): Mem => ({ s: knew ? before : S0, t: now })
-  return { ...s, ...fit, cards: { ...s.cards, [id]: { id, m: mem(meaning), ...(KANJI[id] && !KANJI[id].zh && { r: mem(reading) }), reps: meaning && reading ? 1 : 0, lapses: 0, h: [KANJI[id] && !KANJI[id].zh ? [now, meaning ? 1 : 0, reading ? 1 : 0] : [now, meaning ? 1 : 0]] } } }
+  return { ...s, ...fit, cards: { ...s.cards, [id]: { id, m: mem(meaning), ...(hasJp(id) && { r: mem(reading) }), reps: meaning && reading ? 1 : 0, lapses: 0, h: [hasJp(id) ? [now, meaning ? 1 : 0, reading ? 1 : 0] : [now, meaning ? 1 : 0]] } } }
 }
 /** Nothing of it known. */
 export const learn = (s: Store, id: string, now: number, fit: Fit = {}): Store => meet(s, id, now, false, false, fit)

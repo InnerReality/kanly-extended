@@ -1,4 +1,4 @@
-import { KANJI, hira, kata } from './data'
+import { KANJI, hira, jpReadings, kata } from './data'
 import { track } from './track'
 import { NATIVE, nativeSay } from './tts'
 
@@ -33,13 +33,13 @@ export function speak(text: string) {
   speechSynthesis.speak(u)
 }
 
-/** What to say for a kanji: the word it makes on its own (月 つき), else its first reading. Nothing for a Chinese
- * character (zh): its readings come from KANJIDIC with no share of use (麼 ビ), and there is no Japanese to say. */
+/** What to say for a kanji: the word it makes on its own (月 つき), else its first Japanese reading. Nothing where no
+ * Japanese word reads the kanji (麼 ビ): its reading comes from KANJIDIC alone, and there is no Japanese to say. */
 export function spoken(ch: string): string {
   const k = KANJI[ch]
-  if (!k || k.zh) return ''
+  if (!k) return ''
   if (k.alone) return k.alone.r
-  const r = k.readings[0]?.r ?? ''
+  const r = jpReadings(ch)[0]?.r ?? ''
   return /^[ァ-ヶー]+$/.test(r) ? hira(r) : r.replace('.', '')
 }
 
