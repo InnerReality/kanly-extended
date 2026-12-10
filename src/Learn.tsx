@@ -59,7 +59,9 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
 export type Item = Omit<Props, 'setStore'> & { done: (s: Store) => void }
 
 /** Something never seen: a kanji is a quiz first (its meaning among four, then its reading among four), then its card;
- * what the quiz got right was known before, the rest is to learn. A part is shown at once. */
+ * what the quiz got right was known before, the rest is to learn. A part is shown at once. The next button sits at the
+ * top right, above the card, so it is on the screen from the start and never below the fold; what comes next stays
+ * under the card. */
 function Fresh({ el, store, open, autoSpeak, done, then }: Item & { el: string; then: string[] }) {
   const [res, setRes] = useState<Result | null>(null)
   const commit = () => {
@@ -76,11 +78,11 @@ function Fresh({ el, store, open, autoSpeak, done, then }: Item & { el: string; 
   })
   return (
     <>
+      {shown && <div className="actions top"><button className="next" onClick={commit}>next <span className="key">↵</span></button></div>}
       {shown
         ? <div className="revealed"><Card el={el} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} /></div>
         : <Quiz el={el} onDone={r => { track('quiz', { in: 'learn', el, ...r, p: pOf(store, el), mu: mu(store), lam: lam(store) }); setRes(r) }} />}
       <div className="actions">
-        {shown && <button className="next" onClick={commit}>next <span className="key">↵</span></button>}
         <span className="upcoming">then {then.map(x => <span key={x} className={KANJI[x] ? '' : 'partish'}><KanjiTip c={x} reading={mainReadings(x)} /></span>)}</span>
       </div>
     </>

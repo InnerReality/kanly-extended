@@ -397,12 +397,14 @@ i.s1 { background: var(--s1); } i.s2 { background: var(--s2); } i.s3 { backgroun
   .actions { margin-top: 12px; }
 }
 
-/* a card, and the learn screen, fill the window: the card centred in it, the learn bar (next, then what comes)
-   in the flow under the card, the same place on a phone and on a desktop */
+/* a card, and the learn screen, fill the window: the card centred in it, the next button at the top right above it,
+   and what comes next in the flow under the card, the same place on a phone and on a desktop */
 main:has(> .card), .learn { min-height: calc(100vh - 90px); display: flex; flex-direction: column; }
 .app:has(main > .card, .learn) { padding-bottom: 0; }  /* that height plus the header is the window: no scrollbar */
 main > .card, .learn > .card, .learn > .revealed { margin-block: auto; width: 100%; }
 .learn .actions { margin: 28px auto 8px; }
+/* the description screen's next button: the first row, at its right, in line with the card's right edge */
+.learn > .actions.top { max-width: 1040px; width: 100%; margin: 16px auto 0; justify-content: flex-end; }
 /* the learn screen is the window exactly, whatever the header's height and with a phone's toolbars counted (dvh):
    its last row is at the window's bottom edge */
 .app:has(.learn) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
@@ -776,12 +778,13 @@ main:has(> .graph-wrap) { max-width: none; }
 .trio .tl { font-size: 12px; color: var(--muted); }
 .hero .top > .trio { grid-column: 2; align-self: start; }
 
-/* a phone, three forms: they take the first row whole; stroke order and readings share the row under them */
+/* a phone, three forms: they take the first row whole; stroke order and the readings each take a row under them,
+   the readings centred where the kanji is, not set to the right */
 @container (max-width: 440px) {
-  .hero .top:has(> .trio) { grid-template-columns: 1fr 1fr; grid-template-areas: "trio trio" "frames rd"; row-gap: 6px; }
+  .hero .top:has(> .trio) { grid-template-columns: 1fr 1fr; grid-template-areas: "trio trio" "frames frames" "rd rd"; row-gap: 6px; }
   .hero .top > .trio { grid-area: trio; justify-self: center; margin-top: 18px; }
-  .hero .top:has(> .trio) > .frames { grid-area: frames; grid-column: auto; align-self: start; }
-  .hero .top:has(> .trio) > .readings { grid-area: rd; grid-column: auto; margin-top: 4px; row-gap: 14px; }
+  .hero .top:has(> .trio) > .frames { grid-area: frames; align-self: start; }
+  .hero .top:has(> .trio) > .readings { grid-area: rd; justify-self: center; align-items: center; margin-top: 4px; row-gap: 14px; }
   .trio .tch { font-size: 78px; }
   .trio { gap: 14px; }
 }

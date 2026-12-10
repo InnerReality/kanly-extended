@@ -64,7 +64,7 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
         </div>
       </div>
       {/* no kanji of it marked: on a card the red one is the card's own, and here there is no card */}
-      {res && <ul className="words asked"><WordRow w={res.w} ch="" open={open} /></ul>}
+      {res && <ul className="words asked"><WordRow w={res.w} ch="" open={open} quiet /></ul>}
       <div className="grade">
         {!res ? <button className="next" type="submit">check <span className="key">↵</span></button>
           : <button className={'next ' + (passed ? 'good' : 'bad')} type="button" onClick={() => onDone(res.meaning, res.reading)}>next <span className="key">↵</span></button>}

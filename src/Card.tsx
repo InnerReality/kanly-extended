@@ -235,8 +235,8 @@ export function WordTip({ w, children }: { w: { w: string; r: string; g: string 
 
 /** A word, its kanji ch marked. Each kanji shows what it means and how it is read in this word while a mouse is on
  * it, and opens its card when clicked (open; but for skip, the kanji whose card this already is); a click anywhere
- * else on the word says it. */
-export function WordRow({ w, ch, dim, open, skip }: { w: Word; ch: string; dim?: boolean; open?: Open; skip?: string }) {
+ * else on the word says it. In a quiz (quiet) nothing is said while a mouse rests on it: speech belongs to the card. */
+export function WordRow({ w, ch, dim, open, skip, quiet }: { w: Word; ch: string; dim?: boolean; open?: Open; skip?: string; quiet?: boolean }) {
   const [seen, setSeen] = useState(false)  // clicked or tapped: its reading stays on show where readings are hidden (settings)
   let n = 0  // which kanji of the word, for its sense here
   let before = '', meant: string | undefined  // the kanji last set and what it means here, for a 々 after it
@@ -262,7 +262,8 @@ export function WordRow({ w, ch, dim, open, skip }: { w: Word; ch: string; dim?:
   })()
   return (
     <li className={dim ? 'dim' : ''}>
-      <button className={'w' + (seen ? ' seen' : '')} onClick={() => { speak(w.r); setSeen(true) }}onPointerEnter={e => { if (hovers(e)) hoverSay(w.r) }} onPointerLeave={e => { if (hovers(e)) hoverSay(null) }}>
+      <button className={'w' + (seen ? ' seen' : '')} onClick={() => { speak(w.r); setSeen(true) }}
+        onPointerEnter={e => { if (!quiet && hovers(e)) hoverSay(w.r) }} onPointerLeave={e => { if (!quiet && hovers(e)) hoverSay(null) }}>
         {w.furigana.map(([part, r], i) => r
           ? <ruby key={i} className={part === ch ? 'me' : ''}>{[...part].map((c, j) => {
             // 々 stands for the kanji before it: its tooltip names that kanji, its click opens that kanji's card

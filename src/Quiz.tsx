@@ -4,8 +4,6 @@ import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
 import { levelOf } from './levels'
 import { fmtKun } from './Card'
-import { hoverSay } from './speech'
-import { hovers } from './pointer'
 import { Animated } from './Strokes'
 
 /** null: not answered ("new to me" before it, or a part, which has no readings). */
@@ -78,12 +76,10 @@ export function mandarinOptions(ch: string): string[] {
 
 const fmtReading = (r: string) => isOn(r) ? r : fmtKun(r)
 
-/** How a kanji sounds: its main readings with their share of use. A mouse resting on one says it, and no more. */
+/** How a kanji sounds: its main readings with their share of use. */
 export function Profile({ ch, cols, rom }: { ch: string; cols?: boolean; rom?: boolean }) {
   const rs = KANJI[ch].readings.filter((r, i) => i === 0 || r.share >= 0.05).slice(0, 3)
-  // a mouse resting on one reading says that one alone, and only it lights up
-  const say = (r: string) => isOn(r) ? hira(r) : r.replace('.', '')
-  return <span className={cols ? 'profile cols' : 'profile'}>{rs.map(({ r, share }) => <span key={r} className="rd" onPointerEnter={e => { if (hovers(e)) hoverSay(say(r)) }} onPointerLeave={e => { if (hovers(e)) hoverSay(null) }}>{fmtReading(r)}{rs.length > 1 && <span className="pct">{Math.round(share * 100)}%</span>}{rom && <span className="rj">{romaji(r)}</span>}</span>)}</span>
+  return <span className={cols ? 'profile cols' : 'profile'}>{rs.map(({ r, share }) => <span key={r} className="rd">{fmtReading(r)}{rs.length > 1 && <span className="pct">{Math.round(share * 100)}%</span>}{rom && <span className="rj">{romaji(r)}</span>}</span>)}</span>
 }
 
 /** Ask the meaning among 4, then the reading among 4; a part is asked its meaning only. */
