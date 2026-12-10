@@ -33,7 +33,6 @@ if (words !== undefined) {
   const cut = body.indexOf('\n## ')
   const intro = cut >= 0 ? body.slice(0, cut + 1) : body  // no sections yet: everything written so far
   writeFileSync(releases, intro + `## ${next}\n\n${words.trim()}\n\n` + (cut >= 0 ? body.slice(cut + 1) : ''))
-  writeFileSync(releases, body)
 }
 execFileSync('git', ['add', ...(words !== undefined ? ['package.json', 'RELEASES.md'] : ['package.json'])], { stdio: 'inherit' })
 execFileSync('git', ['commit', '-m', `version ${next}`], { stdio: 'inherit' })

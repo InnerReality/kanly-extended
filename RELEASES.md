@@ -5,6 +5,22 @@ version's heading, so a release says in words what changed, not a list of commit
 when its version is bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first.
 If a version has no section here, the release falls back to its commits.
 
+## 0.2.0
+
+The drawer of every screen off the bar, listing the screens the bar leaves out (progress, settings), closed by Esc or the veil.
+
+The quiz asks about the kanji mistaken for the one shown (a look-alike such as 持 beside 待, a sound sister sharing a phonetic part such as 晴 beside 清), puts those kanji next in the queue, and counts the pairs in the log.
+
+The card's pronunciations are three rows, one per language — the Mandarin, the Japanese readings with their share of use, the Middle Chinese reconstruction — and a row with nothing in it takes no room. The Mandarin is one reading (麼 má), the others in its title.
+
+A Chinese character is not read in Japanese any more: nothing Japanese is said of it, and no Japanese reading is shown where no Japanese word reads it. A Japanese reading stays where a Japanese word reads it, so 禾 カ is on its card and asked, and a reading no word uses is left out (麼 ビ).
+
+When the question asked was the Mandarin, the card says the Mandarin aloud when it is revealed: 出 chū, not でる. The kanji is said with the reading the card leads with, so 的 is テキ and not its rare own word マト.
+
+A miss in the sentence quiz is answered with the pronunciation of the sentence: the pinyin of a Chinese line, the romaji of a Japanese one, heard on a button, with the readings of its unlearned characters.
+
+Speech stays off during a quiz, and the next button sits above the card. The kanji is drawn on its own with its strokes behind a button, animated at the pace of a hand.
+
 ## 0.1.1
 
 The quiz asks about the kanji that are mistaken for the one it shows, so a wrong answer is one the learner is likely
