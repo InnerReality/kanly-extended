@@ -5,6 +5,14 @@ version's heading, so a release says in words what changed, not a list of commit
 when its version is bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first.
 If a version has no section here, the release falls back to its commits.
 
+## 0.2.1
+
+Two things.
+
+The next button is now in one place on every screen. On a new kanji it was in the first row above the card; on a card asked again it was in the last row below the card — centred, and stuck to the bottom of a phone's window, so on a short screen it sat below the fold. A review's next, again and knew it now sit in the first row above the card, at its left, the same spot whatever the kanji, the screen and the phone.
+
+The repository holds the app's own files. `dist`, `node_modules` and `package-lock.json` were never committed but were listed nowhere, so they appeared in every `git status`; they are ignored now, with the task list and its notes, which stay on the machine they were written on.
+
 ## 0.2.0
 
 The drawer of every screen off the bar, listing the screens the bar leaves out (progress, settings), closed by Esc or the veil.
