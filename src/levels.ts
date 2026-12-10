@@ -37,7 +37,9 @@ Siblings enter the queue, not by noise alone. With the variation set, at 0.4 τ 
 is replaced by a confusion of a kanji the learner knows well — a card whose memory lasts a day or more — that has no
 card yet: a look-alike or a sound sister (siblings.ts), asked beside the one it is confused with. A kanji whose sound
 sister is known already has its reading cheaper to learn, the sound being there, and its weight says so (SISTER).
-Both are deterministic: the draw is keyed on the seed and the answers so far, so nothing flickers between renders.
+Both are deterministic given their inputs: the draw is keyed on the seed and the answers so far, so nothing flickers
+between renders of one question. The seed is a fresh one each time the app is opened (App.tsx), so the same level asked
+on two visits gives different questions instead of the same ones every visit.
 
 λ, μ and T come from the posterior given the quiz answers so far (right = 1, else 0, allowing a lucky guess and a
 slip), computed exactly
@@ -78,6 +80,10 @@ export const LEVELS: { label: string; mu: number; T: number }[] = [
 export const SIBLING = 0.4
 /** What a known sound sister is worth in the weight of a kanji never seen: 清 after 情 or 晴, both セイ from 青. */
 export const SISTER = 0.3
+/** A little of the draw on every pick, whatever the breadth (τ): enough that the same questions do not come back on
+ * every visit — the seed is a fresh one each opening (srs.ts newSeed) — and small enough that "most used first" is
+ * still mostly that, the first picks staying among the most used kanji. */
+export const JITTER = 0.03
 
 export const BREADTH: { label: string; tau: number }[] = [
   { label: 'most used first', tau: 0 },
@@ -271,7 +277,7 @@ function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; ho
       // asked about 時 after all that is less sure, and whoever knows every kanji is still asked, the least sure first.
       // Leaving out what was over 90% likely left nothing to ask after two right answers at N1, or 57 from none
       const p = pKnown(ch, m, t, l)
-      const w = lnNew(k.freq, 1 - p, cost(k.tree, known) ** ALPHA) + (sisterKnown(s, ch) ? SISTER : 0) + tau * gumbel(ch, seed)
+      const w = lnNew(k.freq, 1 - p, cost(k.tree, known) ** ALPHA) + (sisterKnown(s, ch) ? SISTER : 0) + (tau + JITTER) * gumbel(ch, seed)
       if (w > top) { top = w; best = ch }
     }
     if (!best) break

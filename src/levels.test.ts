@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI } from './data'
-import { EXPL, GUESS, LAMBDAS, LEAD, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, startAt, update, upcoming } from './levels'
+import { EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, startAt, update, upcoming } from './levels'
 import { confusions } from './siblings'
-import { knewIt, learn, meet, type Answer, type Store } from './srs'
+import { knewIt, learn, meet, newSeed, type Answer, type Store } from './srs'
 
 const empty: Store = { cards: {}, log: [] }
 
 describe('levels', () => {
-  it('a beginner starts with the most used kanji, each after its parts (木 before 本)', () => {
+  it('a beginner starts with the most used kanji, each after its parts (木 before 本), with a little variety', () => {
     const first = upcoming(empty, 0, 12)
     console.log('beginner', first.join(''))
-    expect(first.slice(0, 4)).toEqual(expect.arrayContaining(['人', '日', '一']))
+    expect(first.slice(0, 2)).toEqual(['人', '日'])           // the two most used, first whatever the seed
+    expect(first).toEqual(expect.arrayContaining(['大', '木', '本']))
     expect(first.indexOf('木')).toBeLessThan(first.indexOf('本'))
+    // a seed of its own (srs.ts newSeed) moves the tail of the list, so the same beginner asked twice gets a
+    // different one: the same questions do not come back after every update
+    expect(upcoming(empty, 0, 12)).not.toEqual(upcoming({ ...empty, seed: 931 }, 0, 12))
   })
   it('someone who knows 1000 kanji gets ones around the 1000th, pulled by usefulness (誰 俺 are taught late but used a lot)', () => {
     const s = { ...empty, mu: 1000 }
@@ -227,5 +231,35 @@ it('the level is an interval that narrows as answers come in, and the queue aims
     // the queue's own edge: the fit itself with no answer yet, and a draw over the interval with answers, capped
     expect(assumed({ ...empty, mu: 1200 })).toBe(1200)
     expect(Math.abs(assumed(s) - mu(s))).toBeLessThanOrEqual(Math.min(Z * spread(s), EXPL))
+  })
+  it('an answer moves the level by what it surprises, and that depends on the prior', () => {
+    const at = (l: { mu: number; T: number }) => startAt(empty, { mu: l.mu, T: l.T })
+    const novice = at(LEVELS[0]!), n4 = at(LEVELS.find(l => l.label.startsWith('JLPT N4'))!), n1 = at(LEVELS.find(l => l.label.startsWith('JLPT N1'))!)
+    const one = (from: Store, ch: string, ok: boolean) => ({ ...from, ...update(from, ch, ok, ok) })
+    console.log('novice 人 right', mu(one(novice, '人', true))?.toFixed(0), 'wrong', mu(one(novice, '人', false))?.toFixed(0))
+    console.log('n4 人 right', mu(one(n4, '人', true))?.toFixed(0), 'wrong', mu(one(n4, '人', false))?.toFixed(0))
+    console.log('n1 人 right', mu(one(n1, '人', true))?.toFixed(0), 'wrong', mu(one(n1, '人', false))?.toFixed(0),
+      '幾 right', mu(one(n1, '幾', true))?.toFixed(0), 'wrong', mu(one(n1, '幾', false))?.toFixed(0))
+    // a novice answering 人 right is told their edge is above it; failing it moves the edge down, and little else
+    expect(mu(one(novice, '人', true))!).toBeGreaterThan(mu(novice)!)
+    expect(mu(one(novice, '人', false))!).toBeLessThan(mu(novice)!)
+    // from N4 the edge already stands above 人, so failing it is the surprise and passing it the mild one
+    expect(mu(one(n4, '人', false))!).toBeLessThan(mu(one(n4, '人', true))!)
+    // from N1 a slip on 人 says little — the prior already rules a low edge out — while failing a rare kanji is the
+    // surprise, and passing 人 says nothing at all
+    expect(Math.abs(mu(one(n1, '幾', false))! - mu(n1)!)).toBeGreaterThan(Math.abs(mu(one(n1, '人', false))! - mu(n1)!))
+    expect(Math.abs(mu(one(n1, '人', true))! - mu(n1)!)).toBeLessThan(20)
+    // and a surprising right answer leaves the interval wider: more kanji have to be answered to be sure
+    expect(spread(one(n4, '幾', true))).toBeGreaterThan(spread(one(n4, '人', true)))
+  })
+  it('the questions differ between visits and stay put within one (a seed of its own)', () => {
+    const s = startAt(empty, { mu: 1200, T: 200 })
+    const q = (seed: number) => upcoming({ ...s, seed }, 0, 12)
+    expect(q(7)).toEqual(q(7))                                     // the same seed: the same questions
+    expect(q(7)).not.toEqual(q(931))                               // a different seed: different ones
+    expect(assumed({ ...s, seed: 7 })).toBe(1200)                   // no answer yet: the frontier the list picked
+    expect(newSeed()).not.toBe(newSeed())
+    expect(newSeed()).toBeGreaterThanOrEqual(0)
+    expect(newSeed()).toBeLessThan(2 ** 31)
   })
 })

@@ -59,8 +59,13 @@ type Fit = Partial<Pick<Store, 'mu' | 'T' | 'sd' | 'lam' | 'mus' | 'answers'>>
 
 export const KEY = 'kanly/v1'
 
+/** A seed of its own for the queue's draw (levels.ts): fresh where a store is made and each time the app is opened,
+ * so the questions come from different kanji between visits. It was never set before, so the draw was the same every
+ * visit and the same questions came back after every update. Held in the store, so a session's questions stay put. */
+export const newSeed = () => Math.floor(Math.random() * 2 ** 31)
+
 /** Nothing learned yet. */
-export const empty = (): Store => ({ cards: {}, log: [], v: 2 })
+export const empty = (): Store => ({ cards: {}, log: [], v: 2, seed: newSeed() })
 
 export const save = (s: Store) => localStorage.setItem(KEY, JSON.stringify(s))
 

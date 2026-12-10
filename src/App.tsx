@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Progress } from './Progress'
-import { save, type Store } from './srs'
+import { newSeed, save, type Store } from './srs'
 import { load } from './past'
 import type { Word } from './data'
 import { Card, TipLayer, explain, hideTip } from './Card'
@@ -47,6 +47,9 @@ export default function App() {
   const [now, setNow] = useState(Date.now())
   const [autoSpeak, setAutoSpeak] = useState(loadAutoSpeak)
   useEffect(() => saveAutoSpeak(autoSpeak), [autoSpeak])
+  // a seed of its own for the queue's draw, fresh each opening (levels.ts newSeed): a level asked twice gives
+  // different questions instead of the same ones every visit, while a session's questions stay put while answered
+  useEffect(() => setStore(s => ({ ...s, seed: newSeed() })), [])
   useEffect(() => { save(store); applyUpdate() }, [store])  // saved first: a new version may load now
   useEffect(() => { if (fromHash() !== tab) history.replaceState(null, '', '#' + tab) }, [tab])
   useEffect(() => {
