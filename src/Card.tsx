@@ -1,5 +1,5 @@
 import { AssimilLines, Mandarin, MiddleChinese, Trio, WordPairs } from './HanziCard'
-import { HANZI } from './hanzi'
+import { HANZI, speakZh } from './hanzi'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, RANK, extraStrokes, gloss, hira, isKanji, jpReadings, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
 import type { Store } from './srs'
@@ -370,13 +370,19 @@ export const knows = (store: Store, c: string) => ['known', 'assumed'].includes(
 
 /** The one screen for a kanji or a part, wherever it is shown: learned, asked again, opened from a tile or from a text.
  * word: the word of this one kanji it is shown for (見える clicked in the reader), on top, unless the word is the
- * kanji alone: then the card says it all. */
-export function Card({ el, store, open, autoSpeak = false, got, word }: { el: string; store: Store; open: Open; autoSpeak?: boolean; got?: Got; word?: Word }) {
+ * kanji alone: then the card says it all.
+ * say: what it says aloud when it is revealed (autoSpeak) — the Japanese reading it is known by, or the Mandarin one
+ * when the question just asked was the Mandarin (出 chū, not でる). */
+export function Card({ el, store, open, autoSpeak = false, got, word, say }: { el: string; store: Store; open: Open; autoSpeak?: boolean; got?: Got; word?: Word; say?: 'jp' | 'zh' }) {
   const k = KANJI[el]
   const c = COMP[el]
   const t = treeOf(el)
-  const say = spoken(el)
-  useEffect(() => { if (autoSpeak && say) speak(say) }, [el, autoSpeak])
+  useEffect(() => {
+    if (!autoSpeak) return
+    if (say === 'zh') { const t = HANZI[el]?.t; if (t) speakZh(t); return }
+    const s = spoken(el)
+    if (s) speak(s)
+  }, [el, autoSpeak, say])
   const used = c?.usedIn.length ?? 0
   const alike = k ? lookalikes(el).length : 0
   const [hover, setHover] = useState<string | null>(null)

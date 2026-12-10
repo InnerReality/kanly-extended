@@ -60,7 +60,8 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   )
   return (
     <>
-      <div className="revealed"><Card el={id} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} /></div>
+      {/* the question just asked was the Mandarin one, so the card says the Mandarin (出 chū), not でる */}
+      <div className="revealed"><Card el={id} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} say={which === 'z' ? 'zh' : undefined} /></div>
       <div className="actions">
         {k ? <button className={'next ' + (passed ? 'good' : 'bad')} onClick={next}>next <span className="key">↵</span></button> : <>
           <button className="next bad" onClick={() => grade(false)}>again <span className="key">1</span></button>
