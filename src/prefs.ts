@@ -1,4 +1,5 @@
 /** How the app is shown, as set in settings; kept in this browser. */
+import { kanaKnown } from './Kana'
 
 /** How fast a kanji is drawn: how many times as long each stroke takes as at the speed the app came with (1), from
  * a third of that time to three times it. */
@@ -15,3 +16,10 @@ export function applyKana(on: boolean) {
   else document.documentElement.dataset.kana = 'off'
   try { on ? localStorage.removeItem(KANA) : localStorage.setItem(KANA, '0') } catch {}
 }
+
+/** Whether the romaji stands under a reading in a question's options. Where it was never set, it follows the kana
+ * question asked at the start (Kana.tsx, kanaKnown): said to read hiragana or katakana already, the romaji is off;
+ * not said, it is on, the reading being shown in romaji as well as in kana. */
+const ROM = 'kanly/romaji'
+export const loadRomaji = (): boolean => { try { const v = localStorage.getItem(ROM); return v === null ? !kanaKnown() : v === '1' } catch { return true } }
+export const saveRomaji = (on: boolean) => { try { localStorage.setItem(ROM, on ? '1' : '0') } catch {} }

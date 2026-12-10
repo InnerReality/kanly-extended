@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, hira, jpReadings, romaji } from './data'
 import { spoken } from './speech'
+import { loadRomaji } from './prefs'
 import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
@@ -93,8 +94,9 @@ export function Profile({ ch, cols, rom }: { ch: string; cols?: boolean; rom?: b
  * review) at a pronunciation question marks the right answer and says it aloud, and leaves it on screen a moment
  * before the question is answered; "new to me" before a new kanji goes straight on, there being nothing to recall. */
 /** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first).
- * A Japanese reading is asked when there is one to ask: a character beyond jōyō whose Japanese words read it (禾 カ). */
-export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean }) {
+ * A Japanese reading is asked when there is one to ask: a character beyond jōyō whose Japanese words read it (禾 カ).
+ * rom: whether the romaji stands under the readings offered, as set in settings (prefs.ts, loadRomaji). */
+export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true, rom = loadRomaji() }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean; rom?: boolean }) {
   const k = KANJI[el], jp = jpAsked && jpReadings(el).length > 0  // no Japanese reading of its own to ask
   const [meaning, setMeaning] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)  // the option just picked, shown right or wrong for a moment
@@ -160,7 +162,7 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
         {list.map((c, i) => (
           <button key={c} className={'choice' + (flash && c === el ? ' right' : flash === c ? ' wrong' : '')} onClick={() => pick(c)}>
             <span className="n">{i + 1}</span>
-            {stage === 'meaning' ? <span className="kw">{KANJI[c].keyword}</span> : stage === 'mandarin' ? <span className="kw zpy">{HANZI[c].py.slice(0, 2).join(', ')}</span> : <Profile ch={c} cols rom />}
+            {stage === 'meaning' ? <span className="kw">{KANJI[c].keyword}</span> : stage === 'mandarin' ? <span className="kw zpy">{HANZI[c].py.slice(0, 2).join(', ')}</span> : <Profile ch={c} cols rom={rom} />}
           </button>
         ))}
         <button className="choice unknown" onClick={() => pick(null)}>

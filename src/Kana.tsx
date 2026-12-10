@@ -44,6 +44,9 @@ const ALL = (): [string, Script][] => (['hira', 'kata'] as Script[]).flatMap(sc 
 /** Every kana of both scripts known: the whole table green. */
 /** The kana level question answered (or kana practised): the kanji and hanzi are open from then on. */
 export const kanaStarted = () => !!loadLevel() || Object.keys(loadMem()).length > 0
+/** Whether kana were said to be read already at the first question. It is also how the romaji under a reading is
+ * decided (prefs.ts): kana read, the romaji is a second way of saying what the kana already say, so it is off. */
+export const kanaKnown = () => { const l = loadLevel(); return !!l && (l.hira || l.kata) }
 /** The scripts of a round between characters: the weaker one first (katakana, for who reads hiragana). */
 export const roundScripts = (): Script[] => { const m = loadMem(), n = (sc: Script) => ALL().filter(([k, s]) => s === sc && known(m, k, sc)).length; return n('kata') < n('hira') || loadLevel()?.hira && !loadLevel()?.kata ? ['kata', 'hira'] : ['hira', 'kata'] }
 export const kanaDone = () => { const m = loadMem(); return ALL().every(([k, sc]) => known(m, k, sc)) }

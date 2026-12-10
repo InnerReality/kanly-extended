@@ -3,7 +3,7 @@ import { events, setEvents, track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, LEVELS, T, known, startAt } from './levels'
-import { applyKana, loadKana, loadPace, savePace } from './prefs'
+import { applyKana, loadKana, loadPace, loadRomaji, savePace, saveRomaji } from './prefs'
 import { explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
 
@@ -63,6 +63,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [pace, setPace] = useState(loadPace)
   const [kana, setKana] = useState(loadKana)
+  const [rom, setRom] = useState(loadRomaji)
   /** Another starting level, off the list or a number of one's own: logged when it is another than the one set. */
   const begin = (l: { mu: number; T: number; label?: string }) => {
     if (l.mu !== store.start?.mu) track('start', { mu: l.mu, ...(l.label && { level: l.label.split(', ')[0] }), in: 'settings' })
@@ -94,6 +95,11 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
       <span className="c">
         <Switch on={kana} label="the reading above each word of a card" flip={on => { setKana(on); applyKana(on); track('kana', { on }) }} />
         <span className="said">{kana ? 'shown above each word' : 'hidden until the word is hovered or tapped'}</span>
+      </span>
+      <span className="l">Romaji</span>
+      <span className="c">
+        <Switch on={rom} label="the romaji under a reading in a question" flip={on => { setRom(on); saveRomaji(on); track('romaji', { on }) }} />
+        <span className="said">{rom ? 'under each reading offered' : 'the readings in kana only'}</span>
       </span>
       <span className="l">Read aloud</span>
       <span className="c">
