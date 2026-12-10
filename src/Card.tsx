@@ -92,6 +92,8 @@ export const fmtKun = (r: string) => {
  * shows the words that use it. Under a mouse, or tapped, it has the app's tooltip, which says the share in words. */
 export function Readings({ ch, hover, setHover, className, first, last }: { ch: string; hover?: string | null; setHover?: (r: string | null) => void; className?: string; first?: React.ReactNode; last?: React.ReactNode }) {
   const k = KANJI[ch]
+  // a Chinese character (zh) has no Japanese reading to learn: the app asks its meaning and its Mandarin reading,
+  // never the Japanese one (build_extra.py), so its row is the Mandarin alone — 麼 ma, not 麼 ビ
   // its romaji shows under a reading while a mouse is on it; after a tap, for a few seconds (which tap: to show it anew)
   const [said, setSaid] = useState<[string, number] | null>(null)
   const isOn = (r: string) => /^[ァ-ヶー]+$/.test(r)
@@ -99,7 +101,7 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
   return (
     <div className={'readings' + (className ? ' ' + className : '')}>
       {first}
-      {k.readings.map(({ r, share }) => (
+      {(k.zh ? [] : k.readings).map(({ r, share }) => (
         <button key={r} className={'rd' + (k.written && share < 0.05 ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
           onClick={e => { speak(say(r)); if (tapped()) { setSaid([r, Date.now()]); showReading(e, ch, r, true) } }} onPointerEnter={e => { if (hovers(e)) { setHover?.(r); hoverSay(say(r)); showReading(e, ch, r, false) } }} onPointerLeave={e => { if (hovers(e)) { setHover?.(null); hoverSay(null); hideTip() } }}>
           <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))} {romaji(r)}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
@@ -168,7 +170,9 @@ export function showReading(e: React.SyntheticEvent<Element>, ch: string, r: str
 }
 
 /** Its main readings as plain text, for a tooltip: ジン、ニン or き、こ. */
-export const mainReadings = (c: string) => KANJI[c]?.readings.slice(0, 2).map(({ r }) => bare(r).replace('.', '')).join('、')
+/** The readings named under a kanji elsewhere (a tile, a text): its first two. Nothing for a Chinese character (zh):
+ * its readings are KANJIDIC's with no share of use, and 麼 ビ is not a pronunciation anyone needs. */
+export const mainReadings = (c: string) => KANJI[c]?.zh ? '' : KANJI[c]?.readings.slice(0, 2).map(({ r }) => bare(r).replace('.', '')).join('、')
 
 /** One floating tooltip for the whole app, placed above the kanji a mouse is over, or the one last tapped. */
 export function TipLayer() {
