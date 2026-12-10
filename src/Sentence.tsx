@@ -68,28 +68,34 @@ function JpText({ l, store, el }: { l: Line; store: Store; el: string }) {
  * reading of the whole line at no cost. A miss is answered with its pronunciation: the line's own reading, heard on
  * its button — the pinyin of a Chinese line, and of a Japanese one its romaji where the setting allows it (prefs.ts,
  * loadRomaji) or, where it does not, the readings in kana of the characters of the sentence that are not learned yet.
- * A miss is not held against the kanji: its own question follows, and that answer is the one that counts. */
+ * A miss is not held against the kanji: its own question follows, and that answer is the one that counts. "Not sure"
+ * (0) marks the line it says and goes on the same way, as in the pronunciation quizzes. */
 export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string; store: Store; onDone: (right: boolean) => void }) {
   const l = LINES[id]
   const opts = useMemo(() => shuffle([l.en, ...others(id)]), [id])
   const [picked, setPicked] = useState<string | null>(null)
+  const [unsure, setUnsure] = useState(false)
   const [help, setHelp] = useState(false)
   const played = useRef(false)
   useEffect(() => { if (!played.current && (l.a || l.tb)) { played.current = true; sayLine(l) } }, [id])
   const unknown = [...textOf(l)].some(c => HAN.test(c) && !isKnown(store, c))
   const pick = (o: string) => { if (!picked) setPicked(o) }
+  /** Not sure: the line it says is marked and heard, and goes on as a miss — the kanji's own question follows, and
+   * that answer is the one that counts, as in the pronunciation quizzes. */
+  const unsureNow = () => { if (!picked && !unsure) { setUnsure(true); setPicked(l.en); sayLine(l) } }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.repeat) return
       const i = +e.key - 1
       if (!picked && i >= 0 && i < opts.length) pick(opts[i])
       else if (!picked && (e.key === 'h' || e.key === '?')) setHelp(true)
-      else if (picked && e.key === 'Enter') onDone(picked === l.en)
+      else if (!picked && e.key === '0') unsureNow()
+      else if (picked && e.key === 'Enter') onDone(picked === l.en && !unsure)
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   })
-  const right = picked === l.en
+  const right = !unsure && picked === l.en
   const miss = picked !== null && !right
   // the readings of a Japanese line's characters that are not learned yet, from its furigana: how the sentence reads them
   const unk = l.c === 'jp' ? (l.ruby ?? []).filter(([b]) => [...b].some(c => HAN.test(c) && !isKnown(store, c))).map(([b, r]) => `${b} ${r}`) : []
@@ -120,6 +126,7 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
             <span className="n">{i + 1}</span><span className="kw">{o}</span>
           </button>
         ))}
+        {!picked && <button className="choice unknown" onClick={unsureNow}><span className="n">0</span><span className="kw">not sure</span></button>}
       </div>
       <div className="grade">
         {!picked ? (said && !help && <button className="next quiet" onClick={() => setHelp(true)}>show reading <span className="key">H</span></button>)

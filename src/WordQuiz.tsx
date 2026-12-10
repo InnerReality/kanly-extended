@@ -12,14 +12,33 @@ import { readsPinyin } from './pinyin'
  * red where it stands and moves the kanji's memory of that (srs.ts), and the word as its card has it appears below. The screen stays the word's: a word has two
  * kanji or more and so no one card to go to; each kanji in the word below shows what it is there under a mouse and
  * opens its card when clicked. A meaning marked wrong can be overruled, in the field itself (a synonym the gloss does
- * not list). Enter moves from the reading to the meaning, checks, then goes on. */
+ * not list). "Not sure" (0) fills the fields with the word as its card has it, says it aloud, and goes on as a miss.
+ * Enter moves from the reading to the meaning, checks, then goes on. */
 export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: Word; card: SrsCard; open: (el: string) => void; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
-  const [res, setRes] = useState<{ w: Word; reading: boolean; meaning: boolean } | null>(null)
+  const [res, setRes] = useState<{ w: Word; reading: boolean; meaning: boolean; unsure?: boolean } | null>(null)
   const meaningRef = useRef<HTMLInputElement>(null)
   const t0 = useRef(Date.now())
   const passed = !!res && res.reading && res.meaning
+
+  /** Not sure: the word stands in the fields as its card has it, heard aloud, and goes on as a miss — the kanji's
+   * memory is moved by that, as in the pronunciation quizzes, and nothing of it is marked right or wrong. */
+  const unsure = () => {
+    if (res) return
+    const shown = entries(el, w)[0] ?? w
+    setReading(shown.r); setMeaning(shown.g)
+    track('quiz', { in: 'review', el, word: w.w, unsure: true, card })
+    setRes({ w: shown, reading: false, meaning: false, unsure: true })
+    if (autoSpeak) speak(shown.r)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+  useEffect(() => {
+    if (res) return
+    const key = (e: KeyboardEvent) => { if (!e.repeat && e.key === '0' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) unsure() }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
 
   const check = () => {
     const ws = entries(el, w)
@@ -45,19 +64,20 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
     return () => removeEventListener('keydown', key)
   })
 
-  const field = (ok?: boolean) => 'field' + (ok === undefined ? '' : ok ? ' right' : ' wrong')
+  const field = (ok: boolean | undefined) => 'field' + (ok === undefined ? '' : ok ? ' right' : ' wrong')
+  const mark = (ok: boolean | undefined) => res?.unsure ? undefined : ok
   return (
     <form className={'quiz word-quiz' + (res ? ' answered' : '')} onSubmit={e => { e.preventDefault(); if (!res) check() }}>
       <div className="prompt word" style={{ '--n': [...w.w].length } as React.CSSProperties}>{w.w}</div>
       <p className="sub">How is it read, and what does it mean?</p>
       <div className="choices">
         {/* in kana or romaji; kanji (an input method's conversion) is not a reading, and the browser says so */}
-        <input className={field(res?.reading)} value={reading} onChange={e => setReading(e.target.value)} readOnly={!!res} autoFocus
+        <input className={field(mark(res?.reading))} value={reading} onChange={e => setReading(e.target.value)} readOnly={!!res} autoFocus
           placeholder="reading: kana or romaji" aria-label="reading, in kana or romaji" pattern="[^一-鿿]*" title="in kana or romaji, not kanji"
           lang="ja" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="next"
           onKeyDown={e => { if (e.key === 'Enter' && !res && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) meaningRef.current?.focus() } }} />
         <div className="ans">
-          <input ref={meaningRef} className={field(res?.meaning)} value={meaning} onChange={e => setMeaning(e.target.value)} readOnly={!!res}
+          <input ref={meaningRef} className={field(mark(res?.meaning))} value={meaning} onChange={e => setMeaning(e.target.value)} readOnly={!!res}
             placeholder="meaning" aria-label="meaning, in English" autoCapitalize="none" autoComplete="off" enterKeyHint="done"
             onKeyDown={e => { if (e.key === 'Enter' && e.repeat) e.preventDefault() }} />
           {res && !res.meaning && meaning.trim() && <button className="overrule" type="button" onClick={overrule} aria-label="my meaning was right">I was right</button>}
@@ -66,7 +86,10 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
       {/* no kanji of it marked: on a card the red one is the card's own, and here there is no card */}
       {res && <ul className="words asked"><WordRow w={res.w} ch="" open={open} quiet /></ul>}
       <div className="grade">
-        {!res ? <button className="next" type="submit">check <span className="key">↵</span></button>
+        {!res ? <>
+          <button className="next" type="submit">check <span className="key">↵</span></button>
+          <button className="next quiet" type="button" onClick={unsure}>not sure <span className="key">0</span></button>
+        </>
           : <button className={'next ' + (passed ? 'good' : 'bad')} type="button" onClick={() => onDone(res.meaning, res.reading)}>next <span className="key">↵</span></button>}
       </div>
     </form>
@@ -79,11 +102,29 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
 export function ZhWordQuiz({ el, w, card, autoSpeak, onDone }: { el: string; w: ZhWord; card: SrsCard; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
-  const [res, setRes] = useState<{ reading: boolean; tones: boolean; meaning: boolean } | null>(null)
+  const [res, setRes] = useState<{ reading: boolean; tones: boolean; meaning: boolean; unsure?: boolean } | null>(null)
   const meaningRef = useRef<HTMLInputElement>(null)
   const t0 = useRef(Date.now())
   const passed = !!res && res.reading && res.meaning
   const same = (HANZI[el]?.zw ?? []).filter(x => x.t === w.t)  // 女人 nǚrén and nǚren: either is right
+  /** Not sure: the word stands in the fields as its card has it, its pinyin and gloss, and heard aloud; it goes on as
+   * a miss, and nothing of it is marked right or wrong. */
+  const unsure = () => {
+    if (res) return
+    const x = same[0]
+    if (!x) return onDone(false, false)
+    setReading(x.p); setMeaning(x.g)
+    track('quiz', { in: 'review', el, word: w.t, zh: true, unsure: true, card })
+    setRes({ reading: false, tones: false, meaning: false, unsure: true })
+    if (autoSpeak) speakZh(x.t)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+  useEffect(() => {
+    if (res) return
+    const key = (e: KeyboardEvent) => { if (!e.repeat && e.key === '0' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) unsure() }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
   const check = () => {
     const hits = same.map(x => ({ x, r: readsPinyin(reading, x.p) }))
     const hit = hits.find(h => h.r.ok)
@@ -104,18 +145,19 @@ export function ZhWordQuiz({ el, w, card, autoSpeak, onDone }: { el: string; w: 
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   })
-  const field = (ok?: boolean) => 'field' + (ok === undefined ? '' : ok ? ' right' : ' wrong')
+  const field = (ok: boolean | undefined) => 'field' + (ok === undefined ? '' : ok ? ' right' : ' wrong')
+  const mark = (ok: boolean | undefined) => res?.unsure ? undefined : ok
   return (
     <form className={'quiz word-quiz' + (res ? ' answered' : '')} onSubmit={e => { e.preventDefault(); if (!res) check() }}>
       <div className="prompt word" style={{ '--n': [...w.t].length } as React.CSSProperties}>{w.t}</div>
       <p className="sub">How is it read in Mandarin, and what does it mean?</p>
       <div className="choices">
-        <input className={field(res?.reading)} value={reading} onChange={e => setReading(e.target.value)} readOnly={!!res} autoFocus
+        <input className={field(mark(res?.reading))} value={reading} onChange={e => setReading(e.target.value)} readOnly={!!res} autoFocus
           placeholder="pinyin: ni3 hao3, nǐhǎo or ni hao" aria-label="reading, in pinyin" pattern="[^一-鿿]*" title="in pinyin, not characters"
           lang="zh-Latn" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="next"
           onKeyDown={e => { if (e.key === 'Enter' && !res && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) meaningRef.current?.focus() } }} />
         <div className="ans">
-          <input ref={meaningRef} className={field(res?.meaning)} value={meaning} onChange={e => setMeaning(e.target.value)} readOnly={!!res}
+          <input ref={meaningRef} className={field(mark(res?.meaning))} value={meaning} onChange={e => setMeaning(e.target.value)} readOnly={!!res}
             placeholder="meaning" aria-label="meaning, in English" autoCapitalize="none" autoComplete="off" enterKeyHint="done"
             onKeyDown={e => { if (e.key === 'Enter' && e.repeat) e.preventDefault() }} />
           {res && !res.meaning && meaning.trim() && <button className="overrule" type="button" onClick={overrule} aria-label="my meaning was right">I was right</button>}
@@ -130,7 +172,10 @@ export function ZhWordQuiz({ el, w, card, autoSpeak, onDone }: { el: string; w: 
         </li>)}
       </ul>}
       <div className="grade">
-        {!res ? <button className="next" type="submit">check <span className="key">↵</span></button>
+        {!res ? <>
+          <button className="next" type="submit">check <span className="key">↵</span></button>
+          <button className="next quiet" type="button" onClick={unsure}>not sure <span className="key">0</span></button>
+        </>
           : <button className={'next ' + (passed ? 'good' : 'bad')} type="button" onClick={() => onDone(res.meaning, res.reading)}>next <span className="key">↵</span></button>}
       </div>
     </form>
