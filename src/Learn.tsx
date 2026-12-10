@@ -96,7 +96,10 @@ function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: st
  * becomes depends on the estimate, which the probes themselves move — an iterative test. While the estimate still
  * stands at the level picked, the prior is right and the kanji is that level's own next one, so it is learned (a card,
  * in the stream); once the estimate has moved away, the answer is only a sample — no card, and the kanji comes back as
- * a probe after three repetition windows, not into the stream. A kanji already learned is asked as the SRS asks it. */
+ * a probe after three repetition windows, not into the stream. A kanji already learned is asked as the SRS asks it.
+ *
+ * Nothing is said of it on the screen: it is a card like any other, and the level pick on the first screen is a probe
+ * in the same sense — the prior it sets is what these answers test. */
 function Probe({ el, store, open, autoSpeak, done, learned }: Item & { el: string; learned: boolean }) {
   const [res, setRes] = useState<Result | null>(null)
   const commit = () => {
@@ -117,7 +120,6 @@ function Probe({ el, store, open, autoSpeak, done, learned }: Item & { el: strin
       {shown
         ? <div className="revealed"><Card el={el} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} say={hasJp(el) ? undefined : 'zh'} /></div>
         : <Quiz el={el} onDone={r => { track('quiz', { in: 'learn', el, probe: true, ...r, p: pOf(store, el), mu: mu(store) }); setRes(r) }} />}
-      <div className="actions"><span className="upcoming">{learned ? 'asked as it is learned' : confirms(store) ? 'the level stands: this is learned next' : 'testing the level, not learning it'}</span></div>
     </>
   )
 }
