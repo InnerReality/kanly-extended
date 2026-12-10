@@ -1,6 +1,7 @@
 import { KANJI, reads, type Word } from './data'
 import { CARD_OF, HANZI, type ZhWord } from './hanzi'
 import { next, standing } from './levels'
+import { probe, probeDue } from './probe'
 import { type Sib } from './siblings'
 import { status, statusZh, type Kind, type Store } from './srs'
 
@@ -40,6 +41,10 @@ export const asks = (s: Store, k: Kind) => !s.off?.includes(k)
  * Without words every card is asked by itself, whatever its memory; without review only the cards that have a word
  * to be asked by come up. The kanji the sibling hook took the pick from comes with it (sibling), for the log. */
 export function ask(s: Store, now: number): { el: string; kind: Kind; hook?: Sib } | undefined {
+  // a probe now and then, between the revisions: a kanji of the level picked, asked to test the prior rather than to
+  // learn it (probe.ts), until the estimate stands there or away from it
+  const p = probeDue(s) ? probe(s, now) : undefined
+  if (p) return { el: p.el, kind: 'probe' }
   const review = asks(s, 'review'), words = asks(s, 'words')
   const byWord = (id: string) => !!reviewWord(s, id) || !!reviewWordZh(s, id)
   const hit = next(s, now, s.tau ?? 0, { fresh: asks(s, 'new'), card: review ? undefined : id => words && byWord(id) })

@@ -42,7 +42,7 @@ export type Card = { id: string; m: Mem; r?: Mem; z?: Mem; reps: number; lapses:
 export type Aspect = 'm' | 'r'
 export type LogEntry = { t: number; id: string; ok: boolean }
 /** The kinds of question: a kanji or a part never seen, a card asked by itself, a card asked through a word (words.ts). */
-export type Kind = 'new' | 'review' | 'words' | 'sentences'
+export type Kind = 'new' | 'review' | 'words' | 'sentences' | 'probe'
 /** An answer at a kanji's first quiz: [kanji, meaning right, reading right]; one saved before the two were told apart
  * is [kanji, both right]. */
 export type Answer = [string, 0 | 1, (0 | 1)?]
@@ -53,9 +53,9 @@ export type Answer = [string, 0 | 1, (0 | 1)?]
  * sd: how sure the level is, the posterior spread of the edge in kanji (levels.ts); off: the kinds of question turned
  * off on the learn screen; v: how it is saved (2: a kanji's meaning and reading remembered apart; earlier ones are read
  * in past.ts). */
-export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number }
+export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number; samples?: Record<string, number> }
 /** zh: the HSK level picked for Chinese (1 to 6, 7 for 7-9; 0 or none: none yet). */
-type Fit = Partial<Pick<Store, 'mu' | 'T' | 'sd' | 'lam' | 'mus' | 'answers'>>
+export type Fit = Partial<Pick<Store, 'mu' | 'T' | 'sd' | 'lam' | 'mus' | 'answers'>>
 
 export const KEY = 'kanly/v1'
 

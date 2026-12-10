@@ -3,6 +3,7 @@ import { KANJI, ORDER, hasJp } from './data'
 import { HANZI } from './hanzi'
 import { answerZh, meet, type Kind, type Store } from './srs'
 import { LEVELS, lam, mu, pOf, pZh, startAt, update, upcoming } from './levels'
+import { confirms, graded } from './probe'
 import { KINDS, ask, asks } from './words'
 import { type Sib } from './siblings'
 import { track } from './track'
@@ -46,6 +47,7 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
   return (
     <div className="learn">
       {!cur ? <div className="empty">{store.off?.length ? 'Nothing to ask.' : Object.keys(store.cards).length < ORDER.length ? 'Nothing to ask now.' : `All ${ORDER.length} items learned.`}</div>
+        : cur.kind === 'probe' ? <Probe key={'probe' + cur.el + store.log.length} el={cur.el} learned={!!store.cards[cur.el]} store={store} open={open} autoSpeak={autoSpeak} done={done} />
         : cur.kind === 'new' ? <Fresh key={cur.el} el={cur.el} hook={cur.hook} store={store} open={open} autoSpeak={autoSpeak} done={done} then={then} />
         : <Review key={cur.el + cur.kind + store.cards[cur.el]?.reps} id={cur.el} byWord={cur.kind === 'words'} store={store} open={open} autoSpeak={autoSpeak} done={done} />}
       {/* a click leaves the focus where it was (a field being typed in); a key on a toggle is the toggle's alone,
@@ -86,6 +88,36 @@ function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: st
       <div className="actions">
         <span className="upcoming">then {then.map(x => <span key={x} className={KANJI[x] ? '' : 'partish'}><KanjiTip c={x} reading={mainReadings(x)} /></span>)}</span>
       </div>
+    </>
+  )
+}
+
+/** A kanji asked to test the prior: one of the level picked, coming between revisions at random intervals. What it
+ * becomes depends on the estimate, which the probes themselves move — an iterative test. While the estimate still
+ * stands at the level picked, the prior is right and the kanji is that level's own next one, so it is learned (a card,
+ * in the stream); once the estimate has moved away, the answer is only a sample — no card, and the kanji comes back as
+ * a probe after three repetition windows, not into the stream. A kanji already learned is asked as the SRS asks it. */
+function Probe({ el, store, open, autoSpeak, done, learned }: Item & { el: string; learned: boolean }) {
+  const [res, setRes] = useState<Result | null>(null)
+  const commit = () => {
+    const now = Date.now(), meaning = !!res?.meaning, reading = !!res?.reading
+    const fit = hasJp(el) ? update(store, el, meaning, reading) : {}
+    track('probe', { in: 'learn', el, meaning, reading, learned, stands: confirms(store), p: pOf(store, el), mu: mu(store) })
+    done(graded(store, el, now, meaning, reading, fit))
+  }
+  const shown = !!res || !KANJI[el]
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (shown && e.key === 'Enter' && !e.repeat) commit() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  })
+  return (
+    <>
+      {shown && <div className="actions top"><button className="next" onClick={commit}>next <span className="key">↵</span></button></div>}
+      {shown
+        ? <div className="revealed"><Card el={el} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} say={hasJp(el) ? undefined : 'zh'} /></div>
+        : <Quiz el={el} onDone={r => { track('quiz', { in: 'learn', el, probe: true, ...r, p: pOf(store, el), mu: mu(store) }); setRes(r) }} />}
+      <div className="actions"><span className="upcoming">{learned ? 'asked as it is learned' : confirms(store) ? 'the level stands: this is learned next' : 'testing the level, not learning it'}</span></div>
     </>
   )
 }

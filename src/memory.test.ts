@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { KANJI } from './data'
 import { DELTA, LEVELS, Q_ASK, Q_BEST, Q_MIN, RHO, lnCard, lnNew, marks, next, pOf, reach, standing, startAt, update } from './levels'
+import { graded } from './probe'
 import { ask } from './words'
 import { B, DAY, MIN, S0, S1, answer, asked, held, meet, missedFor, recall, status, weakest, type Mem, type Store } from './srs'
 
@@ -163,7 +164,9 @@ it('does not ask again what was just answered right: who knows every kanji shown
       if (!a) break
       expect(a.el, l.label).not.toBe(last)
       last = a.el
-      s = a.kind === 'new' ? meet(s, a.el, now, true, true, KANJI[a.el] ? update(s, a.el, true, true) : {}, pOf(s, a.el)) : answer(s, a.el, true, true, now)
+      s = a.kind === 'probe' ? graded(s, a.el, now, true, true, KANJI[a.el] ? update(s, a.el, true, true) : {})
+        : a.kind === 'new' ? meet(s, a.el, now, true, true, KANJI[a.el] ? update(s, a.el, true, true) : {}, pOf(s, a.el))
+          : answer(s, a.el, true, true, now)
       now += 20_000
     }
     // a card surely remembered is not asked, whatever else there is; a day later it may be
