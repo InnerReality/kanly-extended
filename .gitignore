@@ -1,0 +1,6 @@
+.aider*
+TASKS.md
+TASK-UPDATE.md
+dist/
+node_modules/
+package-lock.json
