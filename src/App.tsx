@@ -20,6 +20,18 @@ import { loadAutoSpeak, saveAutoSpeak } from './speech'
 
 type Tab = 'learn' | 'kanji' | 'graph' | 'reader' | 'kana' | 'about' | 'settings' | 'card' | 'try' | 'progress'
 const TABS: Tab[] = ['learn', 'kanji', 'graph', 'reader', 'kana', 'about']
+/** Every screen of the app, for the drawer off the bar: the ones the bar shows and the ones it leaves out (progress,
+ * settings, whose gear sits at the bar's right end). */
+const SCREENS: { tab: Tab; label: string }[] = [
+  { tab: 'learn', label: 'learn' },
+  { tab: 'kanji', label: 'kanji' },
+  { tab: 'graph', label: 'graph' },
+  { tab: 'reader', label: 'reader' },
+  { tab: 'kana', label: 'kana' },
+  { tab: 'progress', label: 'progress' },
+  { tab: 'settings', label: 'settings' },
+  { tab: 'about', label: 'about' },
+]
 
 export default function App() {
   const [store, setStore] = useState<Store>(load)
@@ -31,6 +43,7 @@ export default function App() {
   // the cards opened in the drawer, one from another, the last on show; word: the word a card was opened for (one
   // clicked in the reader), shown on top of it
   const [peek, setPeek] = useState<{ el: string; word?: Word }[]>([])
+  const [menu, setMenu] = useState(false)  // the drawer of every screen, off the bar
   const [now, setNow] = useState(Date.now())
   const [autoSpeak, setAutoSpeak] = useState(loadAutoSpeak)
   useEffect(() => saveAutoSpeak(autoSpeak), [autoSpeak])
@@ -46,7 +59,7 @@ export default function App() {
     return () => clearInterval(t)
   }, [])
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPeek([]) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPeek([]); setMenu(false) } }
     addEventListener('keydown', esc)
     return () => removeEventListener('keydown', esc)
   }, [])
@@ -67,6 +80,10 @@ export default function App() {
   return (
     <div className="app">
       <header>
+        {/* the drawer of every screen: the bar's own row is short, and progress and settings are not in it */}
+        <button className={'menu-btn' + (menu ? ' on' : '')} onClick={() => setMenu(!menu)} aria-label="every screen" aria-expanded={menu}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
         <nav>
           {TABS.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
         </nav>
@@ -97,6 +114,15 @@ export default function App() {
         {tab === 'settings' && <Settings store={store} onReplace={setStore} autoSpeak={autoSpeak} setAutoSpeak={setAutoSpeak} />}
       </main>
       <TipLayer />
+      {menu && (
+        <div className="drawer-bg" onClick={() => setMenu(false)}>
+          <nav className="drawer" aria-label="every screen" onClick={e => e.stopPropagation()}>
+            <h3>every screen</h3>
+            {SCREENS.map(s => <button key={s.tab} className={tab === s.tab ? 'on' : ''} onClick={() => { setMenu(false); setTab(s.tab) }}>{s.label}</button>)}
+            <button className="drawer-close" onClick={() => setMenu(false)}>close <span className="key">esc</span></button>
+          </nav>
+        </div>
+      )}
       {top && (
         <div className="peek-bg" onClick={() => setPeek([])}>
           <aside className="peek" onClick={e => e.stopPropagation()}>

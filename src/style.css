@@ -267,6 +267,18 @@ select:focus-visible { outline: none; border-color: var(--ink); }
 .cell.learning, .cell.known, .cell.assumed:not(.part) { color: var(--ink); }
 @media (hover: hover) { .cell:hover { background: var(--tile); color: var(--ink); } }
 
+/* the drawer of every screen: off the bar's left end, over a veil; Esc or the veil closes it, as the peek's does */
+.menu-btn { display: flex; align-self: center; color: var(--muted); }
+.menu-btn.on { color: var(--ink); }
+@media (hover: hover) { .menu-btn:hover { color: var(--ink); } }
+.drawer-bg { position: fixed; inset: 0; background: var(--veil); display: flex; }
+.drawer { width: min(280px, 100%); height: 100%; overflow-y: auto; background: var(--paper); padding: 20px 24px 40px; box-shadow: 8px 0 32px rgba(0, 0, 0, .12); display: flex; flex-direction: column; gap: 2px; }
+.drawer h3 { margin: 0 0 12px; }
+.drawer button { text-align: left; padding: 10px 8px; font-size: 16px; color: var(--muted); border-radius: 8px; }
+.drawer button.on { color: var(--ink); }
+@media (hover: hover) { .drawer button:hover { color: var(--ink); background: var(--glow); } }
+.drawer .drawer-close { margin-top: auto; font-size: 13px; }
+
 /* peek drawer */
 .peek-bg { position: fixed; inset: 0; background: var(--veil); display: flex; justify-content: flex-end; }
 .peek { width: min(640px, 100%); height: 100%; overflow-y: auto; background: var(--paper); padding: 16px 24px 48px; box-shadow: -8px 0 32px rgba(0, 0, 0, .12); }
