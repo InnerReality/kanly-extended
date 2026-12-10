@@ -64,8 +64,10 @@ function JpText({ l, store, el }: { l: Line; store: Store; el: string }) {
 
 /** A sentence from the courses, heard and read; what it says is picked among four. Characters not yet known are shown
  * faint, with their reading over them (Japanese) or the whole line's pinyin under it (Chinese), and "help" shows the
- * reading of the whole line at no cost. A miss is not held against the kanji: its own question follows, and that
- * answer is the one that counts. */
+ * reading of the whole line at no cost. A miss is answered with its pronunciation: the line's own reading, heard on
+ * its button — the pinyin of a Chinese line, the romaji of a Japanese one, and for a Japanese line the readings of
+ * the characters of the sentence that are not learned yet. A miss is not held against the kanji: its own question
+ * follows, and that answer is the one that counts. */
 export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string; store: Store; onDone: (right: boolean) => void }) {
   const l = LINES[id]
   const opts = useMemo(() => shuffle([l.en, ...others(id)]), [id])
@@ -87,13 +89,23 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
     return () => removeEventListener('keydown', key)
   })
   const right = picked === l.en
+  const miss = picked !== null && !right
+  // the readings of a Japanese line's characters that are not learned yet, from its furigana: how the sentence reads them
+  const unk = l.c === 'jp' ? (l.ruby ?? []).filter(([b]) => [...b].some(c => HAN.test(c) && !isKnown(store, c))).map(([b, r]) => `${b} ${r}`) : []
   return (
     <div className="quiz sentence-quiz">
       <div className={'sprompt ' + l.c}>
         <button className="play" onClick={() => sayLine(l)} aria-label="play again">▶</button>
         <span className="stext">{l.c === 'jp' ? <JpText l={l} store={store} el={el} /> : [...textOf(l)].map((c, i) => <span key={i} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : ''}>{c}</span>)}</span>
       </div>
-      {(help || picked || (l.c === 'cn' && unknown)) && <p className="srd">{l.rd}</p>}
+      {!miss && (help || (l.c === 'cn' && unknown)) && <p className="srd">{l.rd}</p>}
+      {miss && (
+        <div className="srd said">
+          <button className="play" disabled={!l.a && !l.tb} onClick={() => sayLine(l)} aria-label={l.a ? 'hear the recording' : 'hear it read aloud'}>{l.a || l.tb ? '▶' : '·'}</button>
+          <span className="rdtext">{l.rd}</span>
+          {unk.length > 0 && <span className="rdunk">{unk.join(' · ')}</span>}
+        </div>
+      )}
       <p className="sub">What does it say?</p>
       <div className="choices">
         {opts.map((o, i) => (

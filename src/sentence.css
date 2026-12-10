@@ -6,6 +6,11 @@
 .sprompt rt { font-size: 13px; color: var(--muted); }
 .sprompt .play { width: 40px; height: 40px; border-radius: 50%; background: var(--tile); box-shadow: var(--shadow); color: var(--accent); flex: none; }
 .srd { text-align: center; color: var(--on); font-size: 16px; margin: 0 0 10px; }
+/* a miss: the pronunciation is the answer, so it is said plainly and heard on its own button */
+.srd.said { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-size: 19px; color: var(--accent); margin: 4px 0 16px; }
+.srd.said .play { width: 36px; height: 36px; border-radius: 50%; background: var(--tile); box-shadow: var(--shadow); color: var(--accent); flex: none; }
+.srd.said .play:disabled { opacity: .4; cursor: default; }
+.srd.said .rdunk { font-size: 14px; color: var(--muted); }
 .sentence-quiz .choices { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .sentence-quiz .choice { text-align: left; justify-content: flex-start; }
 .sentence-quiz .choice .kw { font-size: 16px; }
