@@ -1,4 +1,4 @@
-import { KANJI, hira, jpReadings, kata } from './data'
+import { KANJI, RARE, hira, jpReadings, kata } from './data'
 import { track } from './track'
 import { NATIVE, nativeSay } from './tts'
 
@@ -33,13 +33,17 @@ export function speak(text: string) {
   speechSynthesis.speak(u)
 }
 
-/** What to say for a kanji: the word it makes on its own (月 つき), else its first Japanese reading. Nothing where no
- * Japanese word reads the kanji (麼 ビ): its reading comes from KANJIDIC alone, and there is no Japanese to say. */
+/** What to say for a kanji: the word it makes on its own (月 つき, 本 ほん, which is not among its readings at all),
+ * unless that reading is a rare one the card marks rare (的 マト, 4.5% against テキ 95.5%) — then its first reading,
+ * the one the card leads with and the question asks. Nothing where no Japanese word reads the kanji (麼 ビ): its
+ * reading comes from KANJIDIC alone, and there is no Japanese to say. */
 export function spoken(ch: string): string {
   const k = KANJI[ch]
   if (!k) return ''
-  if (k.alone) return k.alone.r
-  const r = jpReadings(ch)[0]?.r ?? ''
+  const rs = jpReadings(ch)
+  const a = k.alone
+  const rare = !!a && rs.some(x => x.r === a.r && x.share < RARE)
+  const r = a && !rare ? a.r : rs[0]?.r ?? ''
   return /^[ァ-ヶー]+$/.test(r) ? hira(r) : r.replace('.', '')
 }
 

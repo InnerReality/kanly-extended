@@ -105,6 +105,9 @@ export const hasJp = (ch: string) => jpReadings(ch).length > 0
 /** Strokes of a node not covered by its listed parts: 本 = 木 + 1 stroke. */
 export const extraStrokes = (t: Tree) => t.kids.length ? Math.max(0, t.strokes - t.kids.reduce((a, k) => a + k.strokes, 0)) : 0
 
+/** A reading below this share is rare: the card marks it rare, and the kanji is not said with it (的 マト 4.5%). */
+export const RARE = 0.05
+
 export const hira = (s: string) => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
 export const kata = (s: string) => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60))
 

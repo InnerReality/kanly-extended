@@ -1,7 +1,7 @@
 import { AssimilLines, Mandarin, MiddleChinese, Trio, WordPairs } from './HanziCard'
 import { HANZI, speakZh } from './hanzi'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { COMP, KANJI, RANK, extraStrokes, gloss, hira, isKanji, jpReadings, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
+import { COMP, KANJI, RANK, RARE, extraStrokes, gloss, hira, isKanji, jpReadings, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
 import type { Store } from './srs'
 import { marks, standing } from './levels'
 import { track } from './track'
@@ -105,7 +105,7 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
     <div className={'readings' + (className ? ' ' + className : '')}>
       <div className="row">{first}</div>
       <div className="row">{jpReadings(ch).map(({ r, share }) => (
-        <button key={r} className={'rd' + (k.written && share < 0.05 ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
+        <button key={r} className={'rd' + (k.written && share < RARE ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
           onClick={e => { speak(say(r)); if (tapped()) { setSaid([r, Date.now()]); showReading(e, ch, r, true) } }} onPointerEnter={e => { if (hovers(e)) { setHover?.(r); hoverSay(say(r)); showReading(e, ch, r, false) } }} onPointerLeave={e => { if (hovers(e)) { setHover?.(null); hoverSay(null); hideTip() } }}>
           <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))} {romaji(r)}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
         </button>
