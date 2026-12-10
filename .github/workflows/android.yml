@@ -1,7 +1,7 @@
 # Builds the Android app (.apk) on every push to main, or by hand from the Actions tab (Run workflow).
-# Each build is published as a release, tagged apk-<run number>, with the .apk as its asset:
-# Releases → the newest one → app-debug.apk. A release outlives an artifact (which keeps 30 days), and the same tag
-# on a re-run is updated rather than failed.
+# Each build is published as a release tagged v<package.json version>+<short commit>, with the .apk as its asset:
+# Releases → the newest one → app-debug.apk. A release outlives an artifact (which keeps 30 days), and the tag follows
+# the commit, so a push and a hand-started run of the same commit land on one release instead of two.
 name: android
 on:
   push:
@@ -39,19 +39,24 @@ jobs:
       - name: the same signing key every time, so a new .apk installs over the old one and keeps its progress
         run: mkdir -p ~/.android && cp android-debug.keystore ~/.android/debug.keystore
       - run: cd android && ./gradlew assembleDebug --no-daemon
+      - name: the signing key this .apk carries, so a phone that refuses the update can be traced to it
+        run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -iE "Alias|SHA256|SHA-256" || true
       - name: publish the .apk as a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version=$(node -p "require('./package.json').version")
+          sha=$(git rev-parse --short HEAD)
+          tag="v$version+$sha"
           cat > notes.md <<EOF
-          Debug build of $GITHUB_SHA, on ${{ github.ref_name }}.
+          Android debug build of version $version, from commit $GITHUB_SHA on ${{ github.ref_name }}.
 
-          Signed with the repo's own android-debug.keystore, so a newer .apk installs over this one and keeps its progress.
-          Copy it to the phone, tap it, allow installing apps from unknown sources when asked, then Install.
-          Android 7.0 or newer; read aloud uses the phone's speech engine (Settings → Accessibility → Text-to-speech).
+          Signed with the repo's own android-debug.keystore (the fingerprint is in this run's log), so a newer .apk
+          installs over this one and keeps its progress. Copy it to the phone, tap it, allow installing apps from
+          unknown sources when asked, then Install. Android 7.0 or newer; read aloud uses the phone's speech engine
+          (Settings → Accessibility → Text-to-speech).
           EOF
           apk=android/app/build/outputs/apk/debug/app-debug.apk
-          tag="apk-$GITHUB_RUN_NUMBER"
           gh release create "$tag" "$apk" --target "$GITHUB_SHA" \
-            --title "Android app, build $GITHUB_RUN_NUMBER" --notes-file notes.md \
+            --title "Android app $version ($sha)" --notes-file notes.md \
             || gh release upload "$tag" "$apk" --clobber
