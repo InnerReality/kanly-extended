@@ -1,12 +1,14 @@
 # Builds the Android app (.apk) on every push to main, or by hand from the Actions tab (Run workflow).
-# To download it: Actions → the latest "android" run → Artifacts → assimil-kanly-apk (a zip holding the .apk).
+# Each build is published as a release, tagged apk-<run number>, with the .apk as its asset:
+# Releases → the newest one → app-debug.apk. A release outlives an artifact (which keeps 30 days), and the same tag
+# on a re-run is updated rather than failed.
 name: android
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write  # to make the release, and put the .apk on it
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -34,8 +36,19 @@ jobs:
       - name: the same signing key every time, so a new .apk installs over the old one and keeps its progress
         run: mkdir -p ~/.android && cp android-debug.keystore ~/.android/debug.keystore
       - run: cd android && ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: assimil-kanly-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+      - name: publish the .apk as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Debug build of $GITHUB_SHA, on ${{ github.ref_name }}.
+
+          Signed with the repo's own android-debug.keystore, so a newer .apk installs over this one and keeps its progress.
+          Copy it to the phone, tap it, allow installing apps from unknown sources when asked, then Install.
+          Android 7.0 or newer; read aloud uses the phone's speech engine (Settings → Accessibility → Text-to-speech).
+          EOF
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          tag="apk-$GITHUB_RUN_NUMBER"
+          gh release create "$tag" "$apk" --target "$GITHUB_SHA" \
+            --title "Android app, build $GITHUB_RUN_NUMBER" --notes-file notes.md \
+            || gh release upload "$tag" "$apk" --clobber
