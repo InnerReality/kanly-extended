@@ -6,8 +6,10 @@ const n = (x: number) => x.toLocaleString('en')
 const said = (c: Counts) => `${n(c.cards)} kanji and parts, ${n(c.reviews)} reviews, ${n(c.kana)} kana, ${n(c.notes)} notes`
 const when = (t: number | string) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/** Save the progress here as a .kanly file, and show it as text for where a download is not allowed. */
-export function exportProgress(store: Store): string {
+/** Save the progress here as a .kanly file, named with the day it was made, and give the same progress as text for
+ * where a download is not allowed. The name is returned so the screen can say which file was saved and where to look
+ * for it (task 20: a reinstall lost the data because the file's place was never said). */
+export function exportProgress(store: Store): { text: string; name: string } {
   const { text, name, counts } = pack(store)
   try {
     const a = document.createElement('a')
@@ -16,13 +18,14 @@ export function exportProgress(store: Store): string {
     a.click()
   } catch {}
   noteExport(counts, name)
-  return text
+  return { text, name }
 }
 
 /** Moving progress: the progress here, export, import (a .kanly file, Kanly's own export, or pasted text) merged in or in
  * place of what is here, and every move made in this browser, the last import with an undo. */
 export function Progress({ store }: { store: Store }) {
   const [text, setText] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)   // the file just saved, and where to look for it
   const [paste, setPaste] = useState(false)
   const [found, setFound] = useState<{ p: Pack; name?: string } | null>(null)
   const [bad, setBad] = useState('')
@@ -36,11 +39,11 @@ export function Progress({ store }: { store: Store }) {
       <h2>Progress</h2>
       <p className="here">On this device ({deviceName()}): {said(countsHere(store))}. It is kept in this browser only.</p>
       <div className="acts">
-        <button onClick={() => { setText(exportProgress(store)); setPaste(false); redraw(x => x + 1) }}>export</button>
+        <button onClick={() => { const { text, name } = exportProgress(store); setText(text); setSaved(name); setPaste(false); redraw(x => x + 1) }}>export</button>
         <label>import<input type="file" accept={EXT + ',.json,application/json'} hidden onChange={e => { const f = e.target.files?.[0]; f?.text().then(t => look(t, f.name)); e.target.value = '' }} /></label>
-        <button onClick={() => { setPaste(!paste); setText(null) }}>paste</button>
+        <button onClick={() => { setPaste(!paste); setText(null); setSaved(null) }}>paste</button>
       </div>
-      {text !== null && <div className="box"><p className="said">Saved as a {EXT} file where the browser allows. The same progress as text, to copy into "paste" on the other device:</p>
+      {text !== null && <div className="box"><p className="said">{saved ? <>Saved as <b>{saved}</b>, in the folder the browser downloads to — on Android the Downloads folder (in Chrome, the ⋮ menu, then Downloads), on a computer the browser's download folder, wherever it is set. Keep it: reinstalling the app leaves this browser's progress behind, and the file brings it back.</> : null} The same progress as text, to copy into "paste" on the other device:</p>
         <textarea className="moved" readOnly value={text} onFocus={e => e.currentTarget.select()} rows={4} /></div>}
       {paste && <div className="box"><p className="said">Paste the text exported on the other device:</p>
         <textarea className="moved" rows={4} onChange={e => { const v = e.currentTarget.value.trim(); if (v.endsWith('}')) look(v) }} /></div>}
