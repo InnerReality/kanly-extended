@@ -6,7 +6,7 @@ import type { Word } from './data'
 import { Card, TipLayer, explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
 import { Learn } from './Learn'
-import { BEGINNER, mu, reach } from './levels'
+import { BEGINNER, mu, reach, reachSd } from './levels'
 import { Browse } from './Browse'
 import { Graph } from './Graph'
 import { Reader } from './Reader'
@@ -68,9 +68,10 @@ export default function App() {
 
   const top = peek[peek.length - 1]
   const can = reach(store, now), pct = { meaning: Math.round(can.meaning * 100), reading: Math.round(can.reading * 100) }
-  /** A figure of the bar said in words, in the app's tooltip: under a mouse, or tapped. */
+  /** A figure of the bar said in words, in the app's tooltip: under a mouse, or tapped. The figure carries the spread
+   * of the answers it rests on (reachSd, in levels.ts): wide with two answers, narrow with eighty. */
   const says = (what: 'meaning' | 'reading', n: number) => {
-    const words = `In a typical text, you know the ${what} of ${n}% of the kanji`
+    const words = `In a typical text, you know the ${what} of ${n}% of the kanji, ± ${Math.round(reachSd(store) * 100)}% on ${(store.answers ?? []).length} answers`
     return {
       onPointerEnter: (e: React.PointerEvent) => { if (hovers(e)) explain(e, 'reach ' + what, words, false) },
       onPointerLeave: (e: React.PointerEvent) => { if (hovers(e)) hideTip() },

@@ -2,17 +2,21 @@ import { MEANING, empty, type Store } from './srs'
 import { events, setEvents, track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
-import { BREADTH, LEVELS, T, known, startAt } from './levels'
+import { BREADTH, LEVELS, T, interval, known, startAt } from './levels'
 import { applyKana, loadKana, loadPace, loadRomaji, savePace, saveRomaji } from './prefs'
 import { explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
 
 const r10 = (x: number) => Math.max(0, Math.round(x / 10) * 10)
 /** The level now: how many kanji are known, each card by its chance of recall and the rest by the chance it was known
- * before the first card (known, in levels.ts); by meaning and by reading where the two are ten kanji or more apart. */
+ * before the first card (known, in levels.ts); by meaning and by reading where the two are ten kanji or more apart;
+ * and how sure it is, the spread of the answers so far either side of it (interval, in levels.ts): two answers leave
+ * it wide, eighty narrow it. */
 const level = (s: Store) => {
   const { meaning: m, reading: r } = known(s)
-  return Math.abs(m - r) < 10 ? `about ${r10((m + r) / 2)} kanji` : `about ${r10(m)} kanji by meaning, ${r10(r)} by reading`
+  const { sd, n } = interval(s)
+  const base = Math.abs(m - r) < 10 ? `about ${r10((m + r) / 2)} kanji` : `about ${r10(m)} kanji by meaning, ${r10(r)} by reading`
+  return `${base}, ± ${r10(sd)} on ${n} answers`
 }
 
 /** A setting explained in the app's tooltip: under a mouse, or tapped. */
@@ -107,7 +111,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
         <span className="said">{autoSpeak ? 'each new kanji' : 'only when clicked'}</span>
       </span>
 
-      <span className="l gap">Your level</span>
+      <span className="l gap" {...tip('your level', 'How many kanji you know, and how sure: the answers so far leave it that many kanji either side (± on the right). While the interval is wide the questions are asked below the level and above it alike, so an answer tightens it from either side; as answers come in it narrows and the questions come from the level itself.')}>Your level</span>
       <span className="c gap">
         {/* one run of text, so that the three stand on one line whatever their sizes */}
         <span className="run">{level(store)}{store.start && <span className="said">set to {listed >= 0 ? LEVELS[listed].label.split(', ')[0] : `${r10(store.start.mu)} kanji`}</span>}<button className="lk" onClick={() => setPick(true)}>change</button></span>

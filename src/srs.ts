@@ -50,11 +50,12 @@ export type Answer = [string, 0 | 1, (0 | 1)?]
  * frontier is, fitted to answers (src/levels.ts); mus: how many by meaning and how many by reading;
  * lam: how much their order follows frequency rather than courses; tau: how wide the choice of the next kanji is;
  * care: how much the meaning counts in a card's turn, the reading the rest (MEANING unless set);
- * off: the kinds of question turned off on the learn screen; v: how it is saved (2: a kanji's meaning and reading
- * remembered apart; earlier ones are read in past.ts). */
-export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number }
+ * sd: how sure the level is, the posterior spread of the edge in kanji (levels.ts); off: the kinds of question turned
+ * off on the learn screen; v: how it is saved (2: a kanji's meaning and reading remembered apart; earlier ones are read
+ * in past.ts). */
+export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number }
 /** zh: the HSK level picked for Chinese (1 to 6, 7 for 7-9; 0 or none: none yet). */
-type Fit = Partial<Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'answers'>>
+type Fit = Partial<Pick<Store, 'mu' | 'T' | 'sd' | 'lam' | 'mus' | 'answers'>>
 
 export const KEY = 'kanly/v1'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI } from './data'
-import { GUESS, LAMBDAS, LEAD, MUS, Phi, SLIP, TS, draw, levelOf, next, pKnown, pOf, posterior, reach, sibling, sisterKnown, standing, startAt, update, upcoming } from './levels'
+import { EXPL, GUESS, LAMBDAS, LEAD, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, startAt, update, upcoming } from './levels'
 import { confusions } from './siblings'
 import { knewIt, learn, meet, type Answer, type Store } from './srs'
 
@@ -201,5 +201,31 @@ describe('siblings', () => {
     // what comes is a confusion of a kanji known well, and not the greedy pick
     expect(hit?.hook && ['情', '晴'].flatMap(x => confusions(x).map(y => y.ch))).toContain(hit!.hook!.ch)
     expect(hit?.el).not.toBe(greedy?.el)
+  })
+it('the level is an interval that narrows as answers come in, and the queue aims below and above it', () => {
+    const byRank = Object.keys(KANJI).sort((a, b) => levelOf(a) - levelOf(b))
+    const at = (r: number) => byRank[r]!
+    // a learner who knows exactly the 1200 easiest, answering kanji near their own frontier, from either side
+    let s: Store = startAt(empty, { mu: 1200, T: 200 })
+    const sds: number[] = []
+    for (let i = 0; i < 40; i++) {
+      const el = at(1200 + ((i % 5) - 2) * 60)
+      s = { ...s, ...update(s, el, levelOf(el) < 1200, levelOf(el) < 1200) }
+      sds.push(spread(s))
+    }
+    console.log('spread after 1, 2, … 40 answers', sds.map(Math.round).join(' '))
+    const fresh = startAt(empty, { mu: 1200, T: 200 })
+    expect(spread(s)).toBeLessThan(spread(fresh))      // forty answers, where the prior alone is 400 wide
+    expect(spread(s)).toBeLessThan(sds[9])             // and narrower than after ten
+    const iv = interval(s)
+    expect(iv.hi - iv.lo).toBeCloseTo(2 * Z * iv.sd, 6)
+    expect(iv.n).toBe(40)
+    expect(mu(s)).toBeGreaterThan(1000)                // the answers pull the level towards the truth
+    // what is known of text carries its own spread, small once the level is sure
+    expect(reachSd(s)).toBeGreaterThan(0)
+    expect(reachSd(s)).toBeLessThan(0.05)
+    // the queue's own edge: the fit itself with no answer yet, and a draw over the interval with answers, capped
+    expect(assumed({ ...empty, mu: 1200 })).toBe(1200)
+    expect(Math.abs(assumed(s) - mu(s))).toBeLessThanOrEqual(Math.min(Z * spread(s), EXPL))
   })
 })

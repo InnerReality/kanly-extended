@@ -46,6 +46,11 @@ factor of 2). Fitting T pays off: in simulation, for a learner with a blurred fr
 T = 150 finds 30% less useful kanji in 300 cards, while a fitted T stays within 3% of the true one. Fitting λ gives a
 reader 30–34% more usefulness in 150 quiz cards than a fixed λ = 0.5, a course learner 7–19%.
 
+The level is an interval, not a point. Two answers leave its spread in the hundreds of kanji, eighty in the tens,
+so the queue assumes an edge drawn over that interval — below the level and above it alike, and capped at EXPL = 200
+kanji, since a wide interval is no licence to ask about anything — and questions come from either side while the fit
+is loose, and from the fit itself once it is tight (assumed, interval, reachSd below).
+
 Two edges, not one. A kanji is known by its meaning and by its reading, and one often runs ahead of the other (who
 reads Chinese, or learned kanji by keywords, knows what most mean and how few are read). So there is an edge for each,
 μ_m and μ_r, in the same order and with the same blur:
@@ -248,7 +253,8 @@ export const upcoming = (s: Store, tau: number, n = 9): string[] => fresh(s, tau
 /** The same, with the weight of the first kanji among them (−∞ when there is nothing left to learn), and the sibling
  * the hook took the first from, when it did. */
 function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; hook?: Sib } {
-  const m = mu(s), t = temp(s), l = lam(s), seed = s.seed ?? 0
+  // the edge the chances are read against: the fitted one, or a draw over its interval while the fit is loose
+  const m = assumed(s), t = temp(s), l = lam(s), seed = s.seed ?? 0
   const seen = new Set(Object.keys(s.cards))
   const shapes = new Set<string>()
   seen.forEach(id => KANJI[id] ? walk(KANJI[id].tree, shapes) : shapes.add(id))
@@ -304,7 +310,7 @@ const lse = (a: number, b: number) => a === -Infinity ? b : b === -Infinity ? a 
  * with such answers alone the fit is the one it was. The prior is on the lower edge (the level picked, give or take
  * 400) and on the lead, so the weight of a pair of edges is a product of a term in the lower and a term in the upper,
  * and the sums over pairs are running sums. */
-export function posterior(start: { mu: number; T: number }, answers: Answer[]): { mu: number; T: number; lam: number; mus: Record<Aspect, number> } {
+export function posterior(start: { mu: number; T: number }, answers: Answer[]): { mu: number; T: number; sd: number; lam: number; mus: Record<Aspect, number> } {
   const n = MUS.length, k = (MUS[1] - MUS[0]) / LEAD
   // the prior of the lower edge, whatever the grid leaves of leads above it: ln of exp(−k d) summed over the leads d ≥ 0 of one edge and d > 0 of the other
   const room = MUS.map((_, i) => Math.log(2 * (1 - Math.exp(-k * (n - i))) / (1 - Math.exp(-k)) - 1))
@@ -339,18 +345,24 @@ export function posterior(start: { mu: number; T: number }, answers: Answer[]): 
         z = lse(z, lse(A[i], B[i]))
       }
       const mean = (ln: (i: number) => number) => MUS.reduce((a, x, i) => a + x * Math.exp(ln(i) - z), 0)
-      return { t, z: z - (Math.log(t / start.T) / Math.log(2)) ** 2 / 2, lo: mean(i => lse(A[i], B[i])), m: mean(i => M[i]), r: mean(i => R[i]) }
+      const mean2 = (ln: (i: number) => number) => MUS.reduce((a, x, i) => a + x * x * Math.exp(ln(i) - z), 0)
+      // the edge and its own second moment, so the spread of the level comes out whole: over the grid within a cell,
+      // and across the cells too (the law of total variance, below)
+      const edge = (i: number) => lse(A[i], B[i])
+      return { t, z: z - (Math.log(t / start.T) / Math.log(2)) ** 2 / 2, lo: mean(edge), lo2: mean2(edge), m: mean(i => M[i]), r: mean(i => R[i]) }
     })
   })
   const top = Math.max(...fits.flat().map(c => c.z))
   const by = fits.map(cells => {
-    let w = 0, lo = 0, lead = 0, lt = 0
-    for (const c of cells) { const q = Math.exp(c.z - top); w += q; lo += q * c.lo; lead += q * (c.m - c.r); lt += q * Math.log(c.t) }
-    return { w, mu: lo / w, lead: lead / w, T: Math.exp(lt / w) }
+    let w = 0, lo = 0, lo2 = 0, lead = 0, lt = 0
+    for (const c of cells) { const q = Math.exp(c.z - top); w += q; lo += q * c.lo; lo2 += q * c.lo2; lead += q * (c.m - c.r); lt += q * Math.log(c.t) }
+    // the spread of the level, in kanji: its own second moment about its mean, over the grid and across the cells
+    const m = lo / w
+    return { w, mu: m, sd: Math.sqrt(Math.max(0, lo2 / w - m * m)), lead: lead / w, T: Math.exp(lt / w) }
   })
-  const a = by.reduce((b, f, i) => f.w > by[b].w ? i : b, 0), { mu, T } = by[a]
+  const a = by.reduce((b, f, i) => f.w > by[b].w ? i : b, 0), { mu, T, sd } = by[a]
   const lead = Math.abs(by[a].lead) < 1e-6 ? 0 : by[a].lead  // none, where it is the rounding of sums that are equal
-  return { mu, T, lam: answers.length ? LAMBDAS[a] : LAMBDA, mus: { m: mu + Math.max(0, lead), r: mu + Math.max(0, -lead) } }
+  return { mu, T, sd, lam: answers.length ? LAMBDAS[a] : LAMBDA, mus: { m: mu + Math.max(0, lead), r: mu + Math.max(0, -lead) } }
 }
 
 export const start = (s: Store) => s.start ?? { mu: BEGINNER, T }
@@ -359,13 +371,45 @@ export const start = (s: Store) => s.start ?? { mu: BEGINNER, T }
 export const startAt = (s: Store, l: { mu: number; T: number }): Store => {
   // a list is blurrier than a person who passed it (N2: T = 412), so start sharper and let answers widen it
   const st = { mu: l.mu, T: Math.min(l.T, 200) }
-  return { ...s, start: st, ...(s.answers?.length ? posterior(st, s.answers) : { ...st, lam: undefined, mus: undefined }) }
+  return { ...s, start: st, ...(s.answers?.length ? posterior(st, s.answers) : { ...st, lam: undefined, mus: undefined, sd: undefined }) }
 }
 
 /** After a kanji's first quiz, its meaning right or not, its reading right or not: the new posterior. */
-export function update(s: Store, el: string, meaning: boolean, reading = meaning): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'answers'> {
+export function update(s: Store, el: string, meaning: boolean, reading = meaning): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'sd' | 'answers'> {
   const answers: Answer[] = [...(s.answers ?? []), [el, meaning ? 1 : 0, reading ? 1 : 0]]
   return { ...posterior(start(s), answers), answers }
+}
+
+/** The spreads of an interval, as at 95%. */
+export const Z = 1.96
+/** How far the queue's own edge may be drawn from the fitted one, in kanji: a wide interval is no licence to ask
+ * about anything. */
+export const EXPL = 200
+/** How sure the level is: the posterior spread of the edge, in kanji. Two answers leave it wide (hundreds), eighty
+ * narrow it (tens). */
+export const spread = (s: Store) => s.sd ?? posterior(start(s), s.answers ?? []).sd
+/** The level as an interval: the fitted edge, Z spreads either side, and how many answers it rests on. */
+export const interval = (s: Store) => { const sd = spread(s), m = mu(s); return { mu: m, sd, lo: m - Z * sd, hi: m + Z * sd, n: (s.answers ?? []).length } }
+/** The uncertainty of what is known of text, as a share: the level's spread carried through each kanji's chance of
+ * being known, the slope of the edge over its blur. Cards are left out: a card's recall is its own. */
+export const reachSd = (s: Store, byUse = true) => {
+  const sd = spread(s), t = temp(s), l = lam(s), m = mu(s)
+  let d = 0
+  for (const [ch, k] of Object.entries(KANJI)) {
+    if (s.cards[ch]) continue
+    const z = (m - levelOf(ch, l)) / t
+    d += (byUse ? k.freq ?? 0 : 1) * Math.exp(-z * z / 2) / (Math.sqrt(2 * Math.PI) * t)
+  }
+  return d * sd
+}
+/** The edge the queue assumes for its chances: the fitted one moved by a draw over the level's interval, below it and
+ * above it alike, and capped at EXPL. With no answer yet there is no move, so the first question is the frontier the
+ * list picked; as answers come in the interval narrows and the draw settles on the fit. The draw is keyed on the seed
+ * and the number of answers, so the same state gives the same aim. */
+export const assumed = (s: Store) => {
+  const n = (s.answers ?? []).length
+  if (!n) return mu(s)
+  return mu(s) + (draw(s.seed ?? 0, n) * 2 - 1) * Math.min(Z * spread(s), EXPL)
 }
 
 /** How an item stands with this learner, by its meaning or its reading (of), or by the weaker of the two. With a card:
