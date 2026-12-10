@@ -113,6 +113,9 @@ nav button.on, .gear.on { color: var(--ink); }
    drawing is what is looked at and nothing beside it moves the layout */
 .hero .top { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .readings.aside { margin: 0; flex-direction: column; align-items: center; row-gap: 8px; font-size: 19px; max-width: none; }
+/* the strokes behind their button stand further from the readings above than the gap between the drawing and them
+   (task 21): the button was close enough to touch the last reading */
+.hero .top > .strokes { margin-top: 12px; }
 .got { animation: got 5s ease-in; }
 .readings.got .rd { animation: got 5s ease-in; }
 @keyframes got { from { color: var(--good); } }
