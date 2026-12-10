@@ -17,6 +17,8 @@ jobs:
       # has deprecated ("Node.js 20 is deprecated … being forced to run on Node.js 24"), and setup-java@v4 warns it
       # "will no longer receive updates". pnpm/action-setup reads the version from package.json's packageManager.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the history and the tags of the releases, so the notes say what changed since the last one
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -48,8 +50,20 @@ jobs:
           version=$(node -p "require('./package.json').version")
           sha=$(git rev-parse --short HEAD)
           tag="v$version+$sha"
+          # what changed since the last release: the tags are the releases, so the notes are not the same on every one
+          prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ -n "$prev" ]; then
+            head="$prev"
+            changes=$(git log --no-merges --format='- %s' "$prev..HEAD")
+          else
+            head="this build"
+            changes=$(git log --no-merges --format='- %s' -10 HEAD)
+          fi
           cat > notes.md <<EOF
           Android debug build of version $version, from commit $GITHUB_SHA on ${{ github.ref_name }}.
+
+          Since $head:
+          $changes
 
           Signed with the repo's own android-debug.keystore (the fingerprint is in this run's log), so a newer .apk
           installs over this one and keeps its progress. Copy it to the phone, tap it, allow installing apps from

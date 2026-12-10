@@ -29,8 +29,9 @@ This uses  Tatoeba sentences, read aloud by the device's or the browser's voice 
 The workflow `.github/workflows/android.yml` builds the Android app on GitHub's machines on every push to `main`
 
 1. On github.com, open the repository → **Actions** → **android**. Wait for the latest run to show a green tick (about 5 minutes,  to start one by hand: **Run workflow**).
-2. Every build is published as a release, tagged `v<version>+<commit>`: open the repository → **Releases** → the newest one, and download **app-debug.apk** from its Assets.
-3. Put the .apk on the phone (download it there, or copy it over), tap it, and allow your browser or Files app to **install unknown apps** when asked. Then **Install**.
+2. Every build is published as a release, tagged `v<version>+<commit>`: open the repository → **Releases** → the newest one, and download **app-debug.apk** from its Assets. Its notes say what changed since the release before it.
+3. Every push carries its own version: `node scripts/bump.mjs` before the push (a fix), `--minor` for a feature, `--major` for a break. It bumps package.json and commits it as `version <number>`, so no two releases share a number.
+4. Put the .apk on the phone (download it there, or copy it over), tap it, and allow your browser or Files app to **install unknown apps** when asked. Then **Install**.
 
  Read aloud uses the phone's own speech engine (Settings → Accessibility → Text-to-speech),  add Japanese and Chinese voices there to hear them offline.
 
