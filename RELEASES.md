@@ -6,6 +6,10 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.4
+
+not sure in the sentence and typed word questions, the export saying where the file went, and the stroke button's room
+
 ## 0.2.3
 
 probes between the revisions, and nothing said of them on the screen
