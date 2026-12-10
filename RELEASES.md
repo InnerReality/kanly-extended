@@ -6,6 +6,10 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.3
+
+probes between the revisions, and nothing said of them on the screen
+
 ## 0.2.2
 
 - The romaji setting now governs every Japanese reading — the card's readings, the tooltip of a reading, the letters between a word's parts, a Japanese word's title, the lines on a card, and a sentence's quiz and description: where it is off, the reading stands in kana alone, and a search still answers romaji whether or not it is shown.
