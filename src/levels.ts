@@ -301,6 +301,10 @@ export const MUS = Array.from({ length: 241 }, (_, i) => -1600 + 20 * i)
 export const TS = [50, 70, 100, 150, 230, 340, 500, 700]  // wider would let a few careless answers blur everything
 /** A quiz answered right without knowing the kanji: a guess among 4 meanings, then among 4 readings; and a slip. */
 export const GUESS = 1 / 16, SLIP = 0.03
+/** How wide the level picked on the first screen is taken to be, in kanji of difficulty: the prior of the first
+ * answers. Narrow, it takes the picked level as near certain and one surprising answer moves the edge hardly, widening
+ * the interval instead; wider, a surprise can move the level itself. */
+export const PRIOR = 400
 /** How far one edge runs ahead of the other before any answer says: a lead of n kanji is exp(−n / LEAD) as likely as none. */
 export const LEAD = 300
 
@@ -324,7 +328,7 @@ export function posterior(start: { mu: number; T: number }, answers: Answer[]): 
     const es = answers.map(([ch]) => levelOf(ch, l))
     return TS.map(t => {
       // ln of what says where the lower edge is (lo), the meaning's (m) and the reading's (r), at each μ of the grid
-      const lo = MUS.map((x, i) => -(((x - start.mu) / 400) ** 2) / 2 - room[i]), m = MUS.map(() => 0), r = MUS.map(() => 0)
+      const lo = MUS.map((x, i) => -(((x - start.mu) / PRIOR) ** 2) / 2 - room[i]), m = MUS.map(() => 0), r = MUS.map(() => 0)
       answers.forEach(([, a, b], q) => MUS.forEach((x, i) => {
         const p = Phi((x - es[q]) / t)
         if (b === undefined) { const right = p * (1 - SLIP - GUESS) + GUESS; lo[i] += Math.log(a ? right : 1 - right); return }
