@@ -122,6 +122,10 @@ nav button.on, .gear.on { color: var(--ink); }
 .sec { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--faint); }
 
 .readings { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; row-gap: 2px; align-items: baseline; font: 20px/1.5 var(--jp); max-width: 420px; }
+/* one row per pronunciation: the Mandarin, the Japanese readings, the Middle Chinese; a row with nothing in it
+   takes no room, so a card without a Mandarin or a reconstruction has none above or below the readings */
+.readings .row { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 16px; row-gap: 2px; align-items: baseline; max-width: 460px; }
+.readings .row:empty { display: none; }
 .rd { font: inherit; transition: opacity .15s; white-space: nowrap; }
 @media (hover: hover) { .rd:hover { color: var(--accent); } }
 .rd.rare { color: var(--muted); }
@@ -764,7 +768,6 @@ main:has(> .graph-wrap) { max-width: none; }
 }
 .rd.mc { color: var(--muted); font-family: system-ui, sans-serif; font-style: italic; }
 .rd.mc .romaji { font-style: normal; }
-.readings .mc-break { flex-basis: 100%; height: 0; }
 .rd.mc { font-size: 17px; }
 textarea.moved { width: 100%; max-width: 460px; font: 11px ui-monospace, monospace; margin-top: 6px; background: transparent; color: var(--muted); border: 1px solid var(--line, #ddd); border-radius: 6px; padding: 6px; }
 

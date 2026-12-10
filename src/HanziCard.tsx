@@ -60,7 +60,8 @@ export function Trio({ el }: { el: string }) {
   </div>
 }
 
-/** The Middle Chinese readings, last in the row of readings. A tap or a mouse shows the Qieyun position and the fanqie. */
+/** The Middle Chinese readings, on their own row under the Japanese ones. A tap or a mouse shows the Qieyun position
+ * and the fanqie. */
 export function MiddleChinese({ el }: { el: string }) {
   const m = MCS[el]
   if (!m) return null
@@ -68,7 +69,7 @@ export function MiddleChinese({ el }: { el: string }) {
     const box = e.currentTarget.getBoundingClientRect()
     showTip({ c: x.b, reading: `Middle Chinese · ${x.d} · ${x.f}`, sense: x.g || undefined, word: true, at: e.currentTarget, x: box.left + box.width / 2, y: box.top, below: box.bottom, tap })
   }
-  return <><span className="mc-break" />{m.map(x => <button key={x.b} className="rd mc" onClick={e => tip(e, x, true)}
+  return <>{m.map(x => <button key={x.b} className="rd mc" onClick={e => tip(e, x, true)}
     onPointerEnter={e => { if (e.pointerType === 'mouse') tip(e, x, false) }} onPointerLeave={e => { if (e.pointerType === 'mouse') hideTip() }}>
     <span className="kana">{x.b}<span className="romaji">{x.f}</span></span></button>)}</>
 }

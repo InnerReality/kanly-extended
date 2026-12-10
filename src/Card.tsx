@@ -87,9 +87,11 @@ export const fmtKun = (r: string) => {
   return <>{stem}{oku && <span className="oku">{oku}</span>}</>
 }
 
-/** The readings as written for the card, most important first, each with its share among the card's words.
- * The reading of the kanji on its own is red. Click or tap one to hear it; a mouse resting on it also says it and
- * shows the words that use it. Under a mouse, or tapped, it has the app's tooltip, which says the share in words. */
+/** The pronunciations as written for the card, one row each: the Mandarin (row 1), the Japanese readings (row 2,
+ * most important first, each with its share among the card's words, the reading of the kanji on its own in red),
+ * and the Middle Chinese reconstruction (row 3). A row with nothing in it takes no room. Click or tap one to hear it;
+ * a mouse resting on it also says it and shows the words that use it; under a mouse or tapped it has the app's
+ * tooltip, which says the share in words. */
 export function Readings({ ch, hover, setHover, className, first, last }: { ch: string; hover?: string | null; setHover?: (r: string | null) => void; className?: string; first?: React.ReactNode; last?: React.ReactNode }) {
   const k = KANJI[ch]
   // a Chinese character (zh) has no Japanese reading to learn: the app asks its meaning and its Mandarin reading,
@@ -100,14 +102,14 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
   const say = (r: string) => isOn(r) ? hira(r) : r.replace('.', '')  // the voice says ほう right but ホウ as "horu"
   return (
     <div className={'readings' + (className ? ' ' + className : '')}>
-      {first}
-      {(k.zh ? [] : k.readings).map(({ r, share }) => (
+      <div className="row">{first}</div>
+      <div className="row">{(k.zh ? [] : k.readings).map(({ r, share }) => (
         <button key={r} className={'rd' + (k.written && share < 0.05 ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
           onClick={e => { speak(say(r)); if (tapped()) { setSaid([r, Date.now()]); showReading(e, ch, r, true) } }} onPointerEnter={e => { if (hovers(e)) { setHover?.(r); hoverSay(say(r)); showReading(e, ch, r, false) } }} onPointerLeave={e => { if (hovers(e)) { setHover?.(null); hoverSay(null); hideTip() } }}>
           <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))} {romaji(r)}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
         </button>
-      ))}
-      {last}
+      ))}</div>
+      <div className="row">{last}</div>
     </div>
   )
 }
