@@ -116,14 +116,15 @@ export function Family({ ch, store, open }: { ch: string; store: Store; open: Op
   if (!f) return null
   const n = f.hits.length + f.misses.length
   const holds = f.hits.includes(ch)
-  // the members' own forms: 寺 is シ in 詩 but ジ in 時 持 侍, so say both
+  // the members' own forms: 寺 is シ in 詩 but ジ in 時 持 侍, so say both; each chip is shown with the sound it has
   const unvoice = (r: string) => hira(r).normalize('NFD').replace(/[\u3099\u309A]/g, '').normalize('NFC')
-  const forms = [...new Set(f.hits.map(c => KANJI[c]?.readings.map(x => x.r).find(r => /^[ァ-ヶー]+$/.test(r) && unvoice(r) === unvoice(f.reading))).filter(Boolean))]
+  const form = (c: string) => KANJI[c]?.readings.map(x => x.r).find(r => /^[ァ-ヶー]+$/.test(r) && unvoice(r) === unvoice(f.reading))
+  const forms = [...new Set(f.hits.map(form).filter(Boolean))]
   return (
     <div className="family">
       <p><button className="inline" onClick={() => open(f.phonetic)}>{f.phonetic}</button> {holds ? 'sounds' : 'usually sounds'} <b>{forms.length ? forms.join(' or ') : kata(f.reading)}</b> in {f.hits.length} of {n} kanji{holds ? '' : <>, <span className="not">but not in {ch}</span></>}</p>
       <div className="chips">
-        {f.hits.map(c => <button key={c} className={'chip ' + marks(store, c) + (c === ch ? ' here' : '')} onClick={() => open(c)}><KanjiTip c={c} reading={KANJI[c]?.on.join('、')} /></button>)}
+        {f.hits.map(c => <button key={c} className={'chip ' + marks(store, c) + (c === ch ? ' here' : '')} onClick={() => open(c)}><KanjiTip c={c} reading={KANJI[c]?.on.join('、')} /><span className="sr">{kata(form(c) ?? f.reading)}</span></button>)}
         {f.misses.map(c => <button key={c} className={'chip miss ' + marks(store, c) + (c === ch ? ' here' : '')} onClick={() => open(c)}><KanjiTip c={c} reading={KANJI[c]?.on.join('、')} /></button>)}
       </div>
     </div>

@@ -4,6 +4,7 @@ import { HANZI } from './hanzi'
 import { answerZh, meet, type Kind, type Store } from './srs'
 import { LEVELS, lam, mu, pOf, pZh, startAt, update, upcoming } from './levels'
 import { KINDS, ask, asks } from './words'
+import { type Sib } from './siblings'
 import { track } from './track'
 import { Card, Glyph, KanjiTip, mainReadings } from './Card'
 import { Quiz, type Result } from './Quiz'
@@ -45,7 +46,7 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
   return (
     <div className="learn">
       {!cur ? <div className="empty">{store.off?.length ? 'Nothing to ask.' : Object.keys(store.cards).length < ORDER.length ? 'Nothing to ask now.' : `All ${ORDER.length} items learned.`}</div>
-        : cur.kind === 'new' ? <Fresh key={cur.el} el={cur.el} store={store} open={open} autoSpeak={autoSpeak} done={done} then={then} />
+        : cur.kind === 'new' ? <Fresh key={cur.el} el={cur.el} hook={cur.hook} store={store} open={open} autoSpeak={autoSpeak} done={done} then={then} />
         : <Review key={cur.el + cur.kind + store.cards[cur.el]?.reps} id={cur.el} byWord={cur.kind === 'words'} store={store} open={open} autoSpeak={autoSpeak} done={done} />}
       {/* a click leaves the focus where it was (a field being typed in); a key on a toggle is the toggle's alone,
           not an answer to the question above */}
@@ -62,7 +63,7 @@ export type Item = Omit<Props, 'setStore'> & { done: (s: Store) => void }
  * what the quiz got right was known before, the rest is to learn. A part is shown at once. The next button sits at the
  * top right, above the card, so it is on the screen from the start and never below the fold; what comes next stays
  * under the card. */
-function Fresh({ el, store, open, autoSpeak, done, then }: Item & { el: string; then: string[] }) {
+function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: string; then: string[]; hook?: Sib }) {
   const [res, setRes] = useState<Result | null>(null)
   const commit = () => {
     const meaning = !!res?.meaning, reading = !!res?.reading
@@ -81,7 +82,7 @@ function Fresh({ el, store, open, autoSpeak, done, then }: Item & { el: string; 
       {shown && <div className="actions top"><button className="next" onClick={commit}>next <span className="key">↵</span></button></div>}
       {shown
         ? <div className="revealed"><Card el={el} store={store} open={open} autoSpeak={autoSpeak} got={res ?? undefined} /></div>
-        : <Quiz el={el} onDone={r => { track('quiz', { in: 'learn', el, ...r, p: pOf(store, el), mu: mu(store), lam: lam(store) }); setRes(r) }} />}
+        : <Quiz el={el} onDone={r => { track('quiz', { in: 'learn', el, ...r, p: pOf(store, el), mu: mu(store), lam: lam(store), ...(hook && { sibling: hook }) }); setRes(r) }} />}
       <div className="actions">
         <span className="upcoming">then {then.map(x => <span key={x} className={KANJI[x] ? '' : 'partish'}><KanjiTip c={x} reading={mainReadings(x)} /></span>)}</span>
       </div>

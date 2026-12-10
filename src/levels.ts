@@ -1,5 +1,6 @@
 import { COMP, D, KANJI, ORDER, POS, extraStrokes, type Tree } from './data'
 import { HANZI } from './hanzi'
+import { confusions, type Sib } from './siblings'
 import { B, held, missedFor, recall, status, statusZh, type Answer, type Aspect, type Status, type Store } from './srs'
 
 /*
@@ -32,6 +33,12 @@ ones show up too. τ = 0 takes the best one; for a beginner (p ≈ 0) that is fr
 in simulation τ = 0.25, 0.5, 1 learn 3%, 10%, 25% less usefulness per effort, even when the difficulty ranks are
 off by ±400 for the learner (the posterior already makes uncertain, useful kanji worth checking).
 
+Siblings enter the queue, not by noise alone. With the variation set, at 0.4 τ of the time (SIBLING), the first pick
+is replaced by a confusion of a kanji the learner knows well — a card whose memory lasts a day or more — that has no
+card yet: a look-alike or a sound sister (siblings.ts), asked beside the one it is confused with. A kanji whose sound
+sister is known already has its reading cheaper to learn, the sound being there, and its weight says so (SISTER).
+Both are deterministic: the draw is keyed on the seed and the answers so far, so nothing flickers between renders.
+
 λ, μ and T come from the posterior given the quiz answers so far (right = 1, else 0, allowing a lucky guess and a
 slip), computed exactly
 on a grid, with a prior centred on the starting level picked (a list's μ, give or take 400; its T within a
@@ -61,6 +68,12 @@ export const LEVELS: { label: string; mu: number; T: number }[] = [
   { label: 'beginner', mu: BEGINNER, T },
   ...D.levels.official.map(o => ({ label: `${o.name}, ${o.n} kanji`, mu: o.mu, T: o.T })),
 ]
+/** How much of the variation setting lets a sibling in, and not τ itself: "most varied" (τ = 1) still leaves most of
+ * its picks to usefulness. */
+export const SIBLING = 0.4
+/** What a known sound sister is worth in the weight of a kanji never seen: 清 after 情 or 晴, both セイ from 青. */
+export const SISTER = 0.3
+
 export const BREADTH: { label: string; tau: number }[] = [
   { label: 'most used first', tau: 0 },
   { label: 'a little more varied, 3% slower', tau: 0.25 },
@@ -101,6 +114,35 @@ const gumbel = (el: string, seed: number) => {
   for (const c of el) h = Math.imul(h ^ c.codePointAt(0)!, 16777619)
   const u = ((h >>> 0) + 0.5) / 2 ** 32
   return -Math.log(-Math.log(u))
+}
+
+/** A number 0–1, the same trick as the noise above keyed on the state instead of the kanji: the seed and the answers
+ * so far give the same draw every time, and a new one only once something is answered. */
+export const draw = (seed: number, ...xs: number[]) => {
+  let h = 2166136261 ^ seed
+  for (const x of xs) { h = Math.imul(h ^ (x | 0), 16777619); h = Math.imul(h ^ (x >>> 16), 16777619) }
+  return ((h >>> 0) + 0.5) / 2 ** 32
+}
+
+/** Whether a sound sister of this kanji is known already: its reading is the sound the learner has. */
+export const sisterKnown = (s: Store, ch: string) => confusions(ch).some(x => x.kind === 'sister' && standing(s, x.ch) === 'known')
+
+/** A confusion of a kanji known well — a card whose memory lasts a day or more, as status says in srs.ts — that has
+ * no card yet: a look-alike or a sound sister worth a question of its own beside the one it is confused with. The
+ * most useful of them, with the queue's own noise keyed on the seed and the answers, so the same state gives the
+ * same one. Undefined when there is none, and then the pick stays the greedy one. */
+export function sibling(s: Store, seen: Set<string>, shapes: Set<string>, known: (el: string) => boolean, tau: number): Sib | undefined {
+  const m = mu(s), t = temp(s), l = lam(s), seed = s.seed ?? 0, n = s.answers?.length ?? 0
+  let best: Sib | undefined, top = -Infinity
+  for (const el of Object.keys(s.cards)) {
+    if (standing(s, el) !== 'known') continue
+    for (const x of confusions(el)) {
+      if (!KANJI[x.ch] || seen.has(x.ch) || shapes.has(x.ch)) continue
+      const w = lnNew(KANJI[x.ch].freq, 1 - pKnown(x.ch, m, t, l), cost(KANJI[x.ch].tree, known) ** ALPHA) + tau * gumbel(x.ch, seed + n)
+      if (w > top) { top = w; best = x }
+    }
+  }
+  return best
 }
 
 const chunks = (t: Tree, known: (el: string) => boolean): number =>
@@ -183,10 +225,10 @@ export const lnCard = (f: number, q: number, delta = DELTA, at = Q_ASK) => Math.
 /** The use of reading an item: a kanji's share of the kanji in text; for a part, that of the most written kanji it is in. */
 const use = (el: string) => KANJI[el]?.freq ?? Math.max(0, ...(COMP[el]?.usedIn ?? []).map(c => KANJI[c]?.freq ?? 0))
 
-/** What to ask now: a card (seen: true) or the next new item. `of` narrows the choice, the weights unchanged:
- * no new items (fresh: false), or only the cards `card` lets through. */
-export function next(s: Store, now: number, tau = s.tau ?? 0, of: { fresh?: boolean; card?: (id: string) => boolean } = {}): { el: string; seen: boolean } | undefined {
-  const { els, w } = of.fresh === false ? { els: [], w: -Infinity } : fresh(s, tau, 1)
+/** What to ask now: a card (seen: true) or the next new item, and which kanji the sibling hook took it from (hook).
+ * `of` narrows the choice, the weights unchanged: no new items (fresh: false), or only the cards `card` lets through. */
+export function next(s: Store, now: number, tau = s.tau ?? 0, of: { fresh?: boolean; card?: (id: string) => boolean } = {}): { el: string; seen: boolean; hook?: Sib } | undefined {
+  const { els, w, hook } = of.fresh === false ? { els: [], w: -Infinity, hook: undefined } : fresh(s, tau, 1)
   let best = '', top = -Infinity
   for (const c of Object.values(s.cards)) {
     if (of.card && !of.card(c.id)) continue
@@ -197,21 +239,24 @@ export function next(s: Store, now: number, tau = s.tau ?? 0, of: { fresh?: bool
     if (v > top) { top = v; best = c.id }
   }
   if (best && (top > w || !els.length)) return { el: best, seen: true }
-  return els.length ? { el: els[0], seen: false } : undefined
+  return els.length ? { el: els[0], seen: false, hook } : undefined
 }
 
 /** The next few items to learn: a kanji, preceded by the parts it needs that are likely new. */
 export const upcoming = (s: Store, tau: number, n = 9): string[] => fresh(s, tau, n).els
 
-/** The same, with the weight of the first kanji among them (−∞ when there is nothing left to learn). */
-function fresh(s: Store, tau: number, n: number): { els: string[]; w: number } {
-  const m = mu(s), t = temp(s), l = lam(s)
+/** The same, with the weight of the first kanji among them (−∞ when there is nothing left to learn), and the sibling
+ * the hook took the first from, when it did. */
+function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; hook?: Sib } {
+  const m = mu(s), t = temp(s), l = lam(s), seed = s.seed ?? 0
   const seen = new Set(Object.keys(s.cards))
   const shapes = new Set<string>()
   seen.forEach(id => KANJI[id] ? walk(KANJI[id].tree, shapes) : shapes.add(id))
   const known = (el: string) => shapes.has(el) || pKnown(el, m, t, l) >= 0.5
   const out: string[] = []
-  let first = -Infinity
+  let first = -Infinity, hook: Sib | undefined
+  // the hook fires once, on the first pick, at 0.4 τ of the time; nothing else about the queue moves
+  const gate = tau > 0 && draw(seed, s.answers?.length ?? 0) < SIBLING * tau
   while (out.length < n) {
     let best = '', top = -Infinity
     for (const [ch, k] of Object.entries(KANJI)) {
@@ -220,11 +265,15 @@ function fresh(s: Store, tau: number, n: number): { els: string[]; w: number } {
       // asked about 時 after all that is less sure, and whoever knows every kanji is still asked, the least sure first.
       // Leaving out what was over 90% likely left nothing to ask after two right answers at N1, or 57 from none
       const p = pKnown(ch, m, t, l)
-      const w = lnNew(k.freq, 1 - p, cost(k.tree, known) ** ALPHA) + tau * gumbel(ch, s.seed ?? 0)
+      const w = lnNew(k.freq, 1 - p, cost(k.tree, known) ** ALPHA) + (sisterKnown(s, ch) ? SISTER : 0) + tau * gumbel(ch, seed)
       if (w > top) { top = w; best = ch }
     }
     if (!best) break
-    if (!out.length) first = top
+    if (!out.length) {
+      first = top
+      // a sibling of a kanji known well comes instead, when the draw lets it and there is one
+      if (gate) { const sib = sibling(s, seen, shapes, known, tau); if (sib) { best = sib.ch; hook = sib } }
+    }
     const parts = new Set<string>()
     walk(KANJI[best].tree, parts)
     // a part that is not a kanji gets its own card only for beginners, and only if it recurs: 卜 (上 外 占 …)
@@ -233,7 +282,7 @@ function fresh(s: Store, tau: number, n: number): { els: string[]; w: number } {
     for (const el of [...need, best]) { out.push(el); seen.add(el) }
     walk(KANJI[best].tree, shapes)
   }
-  return { els: out.slice(0, n), w: first }
+  return { els: out.slice(0, n), w: first, ...(hook && { hook }) }
 }
 
 export const MUS = Array.from({ length: 241 }, (_, i) => -1600 + 20 * i)

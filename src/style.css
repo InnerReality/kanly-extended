@@ -188,6 +188,10 @@ nav button.on, .gear.on { color: var(--ink); }
 .family .not { color: var(--ink); }
 .chip.here { outline: 1px solid var(--ink); }
 @media (hover: hover) { .chip:hover { outline: 1px solid var(--muted); } }
+/* a sister chip carries its own sound below the kanji: 清 せい beside 情 せい */
+.family .chip { width: auto; min-width: 34px; min-height: 34px; padding: 5px 7px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.family .chip .kt { line-height: 1.2; }
+.family .chip .sr { font: 12px/1.2 var(--jp); color: var(--muted); }
 .chip.more-chip { font: 12px system-ui, sans-serif; color: var(--muted); box-shadow: none; background: none; }
 @media (hover: hover) { .chip.more-chip:hover { color: var(--ink); } }
 .more { color: var(--muted); font-size: 13px; align-self: center; margin-left: 6px; }

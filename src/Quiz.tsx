@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, hira, romaji } from './data'
+import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
 import { levelOf } from './levels'
 import { fmtKun } from './Card'
 import { Animated } from './Strokes'
+import { confused } from './siblings'
 
 /** null: not answered ("new to me" before it, or a part, which has no readings). */
-/** picked: the options chosen (each an answer kanji); options: what was offered, meaning then reading; ms: time to each answer. */
-export type Result = { meaning: boolean | null; reading: boolean | null; mandarin?: boolean | null; picked: string[]; options?: string[][]; ms?: number[] }
+/** picked: the options chosen (each an answer kanji); options: what was offered, meaning then reading; ms: time to each answer;
+ * sib: which of what was offered was a confusion of the kanji asked (siblings.ts), the pairs worth keeping in the log. */
+export type Result = { meaning: boolean | null; reading: boolean | null; mandarin?: boolean | null; picked: string[]; options?: string[][]; ms?: number[]; sib?: string[] }
 
 const shuffle = <T,>(a: T[]) => a.map(x => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(p => p[1])
 const words = (s: string) => s.toLowerCase().split(/[ ;,()]+/).filter(w => w.length > 2)
@@ -17,15 +20,18 @@ const said = (c: string) => [KANJI[c].keyword, ...KANJI[c].also, ...(KANJI[c].me
 const isOn = (r: string) => /^[ァ-ヶー]+$/.test(r)
 const sound = (r: string) => hira(r.replace('.', ''))
 
-/** Kanji that make good wrong answers for ch: sharing a part first (待 for 持), then near it in difficulty.
- * For meanings, not through the radical, which carries meaning (勤 "labor" would pass for 勉 "exertion"). */
+/** Kanji that make good wrong answers for ch: its own confusions first (its look-alikes 待 for 持, its sisters 清 for
+ * 情), then those sharing a part with it, then ones near it in difficulty. What cannot be a wrong answer is still
+ * refused below — a synonym, the same radical, a reading the kanji shares — and a confusion refused there is passed
+ * over for the next. A sister that reads as this kanji does cannot be offered for its reading: it would be right too. */
 function rivals(ch: string, meaning = false): string[] {
   const k = KANJI[ch], lv = levelOf(ch)
   const near = (c: string) => Math.abs(levelOf(c) - lv)
   const parts = k.tree.kids.filter(t => !(meaning && t.radical)).map(t => t.el)
   const shape = new Set(parts.flatMap(p => COMP[p]?.usedIn ?? []).filter(c => c !== ch && near(c) < 700 && !(meaning && sameRadical(c, ch))))
   const level = Object.keys(KANJI).filter(c => c !== ch && !shape.has(c)).sort((a, b) => near(a) - near(b)).slice(0, 60)
-  return [...shuffle([...shape]), ...shuffle(level)]
+  const conf = confusions(ch).map(x => x.ch).filter(c => KANJI[c] && c !== ch && !shape.has(c))
+  return [...shuffle(conf), ...shuffle([...shape]), ...shuffle(level)]
 }
 
 const radical = (ch: string) => KANJI[ch].tree.kids.find(t => t.radical)?.el
@@ -90,6 +96,9 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
   const [flash, setFlash] = useState<string | null>(null)  // the option just picked, shown right or wrong for a moment
   const askZh = zh && !!k && !!HANZI[el]?.py.length
   const opts = useMemo(() => k ? { m: meaningOptions(el), r: readingOptions(el), z: askZh ? mandarinOptions(el) : [] } : null, [el])
+  // which of what is offered is a confusion of this kanji: logged with the answer, so the pairs can be compared later
+  const sib = useMemo(() => (opts ? [...confused([...opts.m, ...opts.z, ...opts.r], el)] : []), [opts, el])
+  const out = (r: Omit<Result, 'sib'>) => onDone({ ...r, ...(sib.length && { sib }) })
   const [mand, setMand] = useState<string | null | undefined>(undefined)  // undefined: not asked yet; null: not sure
   const stage: 'meaning' | 'mandarin' | 'reading' = meaning === null ? 'meaning' : askZh && mand === undefined ? 'mandarin' : 'reading'
   const list = opts ? (stage === 'meaning' ? opts.m : stage === 'mandarin' ? opts.z : opts.r) : []
@@ -106,16 +115,16 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
   }
   const go = (c: string | null) => {
     if (stage === 'meaning') {
-      if (c === null) return onDone({ meaning: null, reading: null, picked: [], options: [opts!.m], ms: ms.current })
+      if (c === null) return out({ meaning: null, reading: null, picked: [], options: [opts!.m], ms: ms.current })
       setMeaning(c)
       t0.current = Date.now()
-      if (!askZh && !jp) onDone({ meaning: c === el, reading: null, picked: [c], options: [opts!.m], ms: ms.current })
+      if (!askZh && !jp) out({ meaning: c === el, reading: null, picked: [c], options: [opts!.m], ms: ms.current })
     } else if (stage === 'mandarin') {
       if (c) speakZh(HANZI[el].t)
-      if (!jp) return onDone({ meaning: meaning === el, reading: null, mandarin: c === null ? null : c === el, picked: [meaning!, ...(c ? [c] : [])], options: [opts!.m, opts!.z], ms: ms.current })
+      if (!jp) return out({ meaning: meaning === el, reading: null, mandarin: c === null ? null : c === el, picked: [meaning!, ...(c ? [c] : [])], options: [opts!.m, opts!.z], ms: ms.current })
       setMand(c)
       t0.current = Date.now()
-    } else onDone({ meaning: meaning === el, reading: c === null ? null : c === el, ...(askZh && { mandarin: mand === null ? null : mand === el }), picked: [meaning!, ...(mand ? [mand] : []), ...(c ? [c] : [])], options: [opts!.m, ...(askZh ? [opts!.z] : []), opts!.r], ms: ms.current })
+    } else out({ meaning: meaning === el, reading: c === null ? null : c === el, ...(askZh && { mandarin: mand === null ? null : mand === el }), picked: [meaning!, ...(mand ? [mand] : []), ...(c ? [c] : [])], options: [opts!.m, ...(askZh ? [opts!.z] : []), opts!.r], ms: ms.current })
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

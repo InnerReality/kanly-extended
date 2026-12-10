@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI } from './data'
-import { GUESS, LAMBDAS, LEAD, MUS, Phi, SLIP, TS, levelOf, pKnown, pOf, posterior, reach, standing, startAt, update, upcoming } from './levels'
+import { GUESS, LAMBDAS, LEAD, MUS, Phi, SLIP, TS, draw, levelOf, next, pKnown, pOf, posterior, reach, sibling, sisterKnown, standing, startAt, update, upcoming } from './levels'
+import { confusions } from './siblings'
 import { knewIt, learn, meet, type Answer, type Store } from './srs'
 
 const empty: Store = { cards: {}, log: [] }
@@ -167,5 +168,38 @@ describe('two edges, of meaning and of reading', () => {
     const assumed = (of: 'm' | 'r') => Object.keys(KANJI).filter(c => standing(s, c, of) === 'assumed').length
     expect(assumed('m')).toBeGreaterThan(assumed('r') + 200)
     expect(reach(s, 0).meaning).toBeGreaterThan(reach(s, 0).reading + 0.05)
+  })
+})
+
+describe('siblings', () => {
+  it('a confusion of a kanji known well comes, one with no card yet', () => {
+    // 情 and 晴 known: their look-alikes and sisters (清, 精, 請) have no card
+    const known = knewIt(knewIt(empty, '情', 0), '晴', 0)
+    expect(standing(known, '情')).toBe('known')
+    const of = ['情', '晴'].flatMap(x => confusions(x).map(y => y.ch))
+    const sib = sibling(known, new Set(Object.keys(known.cards)), new Set(['氵']), () => false, 0)
+    console.log('sibling of 情 晴:', sib, 'greedy:', upcoming(known, 0, 1)[0])
+    expect(sib && KANJI[sib.ch]).toBeTruthy()  // a kanji, not a part
+    expect(of).toContain(sib!.ch)
+    // the sound hint: 清 is a sister of both, through 青
+    expect(sisterKnown(known, '清')).toBe(true)
+    expect(sisterKnown(empty, '清')).toBe(false)
+  })
+  it('the draw is fixed by the state, so what comes does not flicker between renders', () => {
+    expect(draw(7, 3)).toBe(draw(7, 3))
+    expect(draw(7, 4)).not.toBe(draw(7, 3))
+    expect(draw(8, 3)).not.toBe(draw(7, 3))
+  })
+  it('with no variation the queue stays greedy, and with it a confusion of a kanji known well comes instead', () => {
+    const known = knewIt(knewIt(empty, '情', 0), '晴', 0)
+    expect(upcoming({ ...known, seed: 3 }, 0, 4)).toEqual(upcoming({ ...known, seed: 9 }, 0, 4))  // nothing moves at none
+    const greedy = next(known, 0, 0)
+    let seed = 0
+    while (draw(seed, 0) >= 0.4) seed++
+    const hit = next({ ...known, seed }, 0, 1)
+    console.log('greedy', greedy?.el, 'through', hit?.hook, hit?.el)
+    // what comes is a confusion of a kanji known well, and not the greedy pick
+    expect(hit?.hook && ['情', '晴'].flatMap(x => confusions(x).map(y => y.ch))).toContain(hit!.hook!.ch)
+    expect(hit?.el).not.toBe(greedy?.el)
   })
 })

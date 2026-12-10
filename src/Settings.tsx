@@ -107,7 +107,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
         <span className="run">{level(store)}{store.start && <span className="said">set to {listed >= 0 ? LEVELS[listed].label.split(', ')[0] : `${r10(store.start.mu)} kanji`}</span>}<button className="lk" onClick={() => setPick(true)}>change</button></span>
         {pick && <Levels set={store.start ? listed : 0}close={() => setPick(false)} begin={begin} />}
       </span>
-      <span className="l" {...tip('next kanji', 'Each kanji by how often it appears in text, over the effort to learn it; more variety spreads the order, a little slower.')}>Next kanji</span>
+      <span className="l" {...tip('next kanji', 'Each kanji by how often it appears in text, over the effort to learn it; more variety spreads the order, a little slower, and brings in kanji confused with ones known already (待 beside 持, 清 beside 情).')}>Next kanji</span>
       <span className="c">
         <select value={store.tau ?? 0} aria-label="which kanji comes next" onChange={e => onReplace({ ...store, tau: +e.target.value })}>
           {BREADTH.map(b => <option key={b.tau} value={b.tau}>{b.label}</option>)}

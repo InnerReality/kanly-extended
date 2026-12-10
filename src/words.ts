@@ -1,6 +1,7 @@
 import { KANJI, reads, type Word } from './data'
 import { CARD_OF, HANZI, type ZhWord } from './hanzi'
 import { next, standing } from './levels'
+import { type Sib } from './siblings'
 import { status, statusZh, type Kind, type Store } from './srs'
 
 /*
@@ -37,12 +38,12 @@ export const asks = (s: Store, k: Kind) => !s.off?.includes(k)
 
 /** What to ask now and how, among the kinds left on: the item of the largest weight (next, in levels.ts) of those.
  * Without words every card is asked by itself, whatever its memory; without review only the cards that have a word
- * to be asked by come up. */
-export function ask(s: Store, now: number): { el: string; kind: Kind } | undefined {
+ * to be asked by come up. The kanji the sibling hook took the pick from comes with it (sibling), for the log. */
+export function ask(s: Store, now: number): { el: string; kind: Kind; hook?: Sib } | undefined {
   const review = asks(s, 'review'), words = asks(s, 'words')
   const byWord = (id: string) => !!reviewWord(s, id) || !!reviewWordZh(s, id)
   const hit = next(s, now, s.tau ?? 0, { fresh: asks(s, 'new'), card: review ? undefined : id => words && byWord(id) })
-  return hit && { el: hit.el, kind: !hit.seen ? 'new' : words && byWord(hit.el) ? 'words' : 'review' }
+  return hit && { el: hit.el, kind: !hit.seen ? 'new' : words && byWord(hit.el) ? 'words' : 'review', hook: hit.hook }
 }
 
 /** The card's entries for a word as written: more than one when it has two readings, and either is right. */
