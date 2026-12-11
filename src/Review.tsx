@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { KANJI } from './data'
+import { KANJI, kunWord } from './data'
 import { HANZI } from './hanzi'
 import { answer, answerZh, weakerReading, weakest } from './srs'
 import { Card, Glyph } from './Card'
-import { Quiz, type Result } from './Quiz'
+import { KunQuiz, Quiz, type Result } from './Quiz'
 import { WordQuiz, ZhWordQuiz } from './WordQuiz'
 import { lang } from './lang'
 import { reviewWord, reviewWordZh } from './words'
@@ -36,6 +36,10 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   // reading both; a miss leads to the kanji's own question, whose answer counts instead
   const line = useMemo(() => k && asks(store, 'sentences') && (store.cards[id]?.reps ?? 0) % 2 === 1 ? pickLine(store, id) : null, [id])
   const [lineDone, setLineDone] = useState(false)
+  // the kanji read inside one of its own words, differently from the reading its card leads with (data.ts, kunWord):
+  // asked before the card, once a review, and moving no memory of its own — the answer is logged
+  const kun = useMemo(() => (k && lang() !== 'zh' ? kunWord(id) : undefined), [id])
+  const [kunDone, setKunDone] = useState(false)
   const passed = !!res?.meaning && (res.mandarin === undefined ? !!res.reading : !!res.mandarin)
   /** A part has a meaning only: one answer. */
   const grade = (meaning: boolean, reading: boolean | null = meaning) => { if (!k) track('grade', { el: id, ok: meaning }); done(answer(store, id, meaning, reading, Date.now())) }
@@ -60,6 +64,7 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   if (k && zword) return <div className="review"><ZhWordQuiz el={id} w={zword} card={card} autoSpeak={autoSpeak} onDone={(m, r) => { const now = Date.now(); done(answerZh(answer(store, id, m, null, now), id, r, now)) }} /></div>
   if (k && word) return <div className="review"><WordQuiz el={id} w={word} card={card} open={open} autoSpeak={autoSpeak} onDone={grade} /></div>
   if (k && !res) return <div className="review"><Quiz el={id} unknown="forgot" zh={which === 'z'} jp={which === 'r'} onDone={r => { track('quiz', { in: 'review', el: id, ...r, card, p: weakest(card, Date.now()) }); setRes(r) }} /></div>
+  if (k && res && kun && !kunDone) return <div className="review"><KunQuiz el={id} onDone={ok => { track('kun', { el: id, word: kun.w.w, r: kun.r, ok, in: 'review' }); setKunDone(true) }} /></div>
   if (!k && !shown) return (
     <div className="review">
       <div className="prompt"><Glyph el={id} /></div>

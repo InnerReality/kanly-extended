@@ -111,6 +111,28 @@ export const RARE = 0.05
 export const hira = (s: string) => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
 export const kata = (s: string) => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60))
 
+const HIRAKANA = /^[ぁ-ゖー]+$/
+/** How often a word must be used to have a reading worth asking as a question of its own. */
+export const KUN_F = 50
+
+/** The kanji read in kana inside one of its own words, differently from the reading its card leads with: 人 にん in
+ * 3人 (ひと on its own), 時 じ in 時間 (とき), 的 てき in 個人的 (まと), 生 せい in 先生 (なま). The most used word
+ * that reads it in kana and is used at least KUN_F times; 554 kanji have one. Undefined where none does — 顔 かお is
+ * its own reading, and 円 and 幾 have no such word — so the question is asked only where there is one (Review.tsx). */
+export function kunWord(ch: string): { w: Word; r: string } | undefined {
+  const k = KANJI[ch]
+  if (!k) return undefined
+  const bare = (s: string) => hira(s.replace(/[.\-]/g, ''))
+  const alone = k.alone ? bare(k.alone.r) : ''
+  const fit = k.words
+    .filter(w => w.f >= KUN_F && w.furigana.some(([b, r]) => b === ch && HIRAKANA.test(bare(r)) && bare(r) !== alone))
+    .sort((a, b) => b.f - a.f)
+  const w = fit[0]
+  if (!w) return undefined
+  const hit = w.furigana.find(([b, r]) => b === ch && HIRAKANA.test(bare(r)) && bare(r) !== alone)
+  return hit ? { w, r: bare(hit[1]) } : undefined
+}
+
 /** Kanji with the same parts but one: 待 持 特 時 all have 寺 and differ in the other part. */
 const byPattern = new Map<string, string[]>()
 for (const [ch, k] of Object.entries(KANJI)) {

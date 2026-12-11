@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { COMP, KANJI, hira, jpReadings, romaji } from './data'
-import { spoken } from './speech'
+import { COMP, KANJI, hira, jpReadings, kunWord, romaji } from './data'
+import { speak, spoken } from './speech'
 import { loadRomaji } from './prefs'
 import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
@@ -84,10 +84,63 @@ export function mandarinOptions(ch: string): string[] {
 
 const fmtReading = (r: string) => isOn(r) ? r : fmtKun(r)
 
+/** The reading asked inside one of the kanji's own words, and three others that cannot be it: the kanji's own
+ * readings first, then those of kanji near it in difficulty and confused with it (rivals). */
+export function kunOptions(ch: string, r: string): string[] {
+  const mine = new Set([r])
+  const out = [r]
+  const pool = [...jpReadings(ch).map(x => sound(x.r)), ...rivals(ch).flatMap(c => jpReadings(c).map(x => sound(x.r)))]
+  for (const p of pool) { if (out.length === 4) break; if (p && !mine.has(p)) { mine.add(p); out.push(p) } }
+  return shuffle(out)
+}
+
 /** How a kanji sounds: its main readings with their share of use. */
 export function Profile({ ch, cols, rom }: { ch: string; cols?: boolean; rom?: boolean }) {
   const rs = jpReadings(ch).filter((r, i) => i === 0 || r.share >= 0.05).slice(0, 3)
   return <span className={cols ? 'profile cols' : 'profile'}>{rs.map(({ r, share }) => <span key={r} className="rd">{fmtReading(r)}{rs.length > 1 && <span className="pct">{Math.round(share * 100)}%</span>}{rom && <span className="rj">{romaji(r)}</span>}</span>)}</span>
+}
+
+/** The kanji read inside one of its own words (data.ts, kunWord): the word shown with the readings of the characters
+ * that are not it over them, and its reading in that word among four. Asked before the card in a review (Review.tsx);
+ * it moves no memory — the answer is logged. "Not sure" (0) marks the reading and says it, as at a pronunciation
+ * question; a wrong answer stays a moment so the right one can be read. */
+export function KunQuiz({ el, onDone }: { el: string; onDone: (ok: boolean) => void }) {
+  const kun = useMemo(() => kunWord(el), [el])
+  const opts = useMemo(() => (kun ? kunOptions(el, kun.r) : []), [kun])
+  const [flash, setFlash] = useState<string | null>(null)
+  const pick = (c: string | null) => {
+    if (!kun || flash) return
+    if (c === null) { setFlash(el); speak(kun.r); setTimeout(() => { setFlash(null); onDone(false) }, 900); return }
+    setFlash(c)
+    setTimeout(() => { setFlash(null); onDone(c === kun.r) }, c === kun.r ? 280 : 900)
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const i = +e.key - 1
+      if (i >= 0 && i < opts.length) pick(opts[i])
+      else if (e.key === '0' || e.key === '?') pick(null)
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
+  if (!kun) return null
+  // the word as printed, with the reading of the characters that are not this one over them
+  const fur = new Map(kun.w.furigana)
+  return (
+    <div className="quiz">
+      <div className="prompt"><span className="kun-word">{[...kun.w.w].map((c, i) => fur.has(c) && c !== el ? <ruby key={i}>{c}<rt>{fur.get(c)}</rt></ruby> : c)}</span></div>
+      <p className="sub">How is <span className="me">{el}</span> read here?</p>
+      <div className="choices" key={kun.w.w}>
+        {opts.map((r, i) => (
+          <button key={r} className={'choice' + (flash && r === kun.r ? ' right' : flash === r ? ' wrong' : '')} onClick={() => pick(r)}>
+            <span className="n">{i + 1}</span><span className="kw">{fmtReading(r)}</span>
+          </button>
+        ))}
+        <button className="choice unknown" onClick={() => pick(null)}><span className="n">0</span><span className="kw">not sure</span></button>
+      </div>
+    </div>
+  )
 }
 
 /** Ask the meaning among 4, then the reading among 4; a part is asked its meaning only. "not sure" ("forgot" in a

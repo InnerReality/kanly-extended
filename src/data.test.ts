@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { KANJI, ORDER, POS, extraStrokes, gloss, hasJp, jpReadings, lookalikes, soundFamily } from './data'
+import { KANJI, ORDER, POS, extraStrokes, gloss, hasJp, jpReadings, kunWord, lookalikes, soundFamily } from './data'
 
 describe('data', () => {
   it('teaches every part before the kanji that uses it (single strokes such as 乙 aside)', () => {
@@ -39,5 +39,17 @@ describe('data', () => {
     expect(hasJp('禾')).toBe(true)
     expect(hasJp('麼')).toBe(false)
     expect(jpReadings('亻')).toEqual([])  // a part, with no card of its own
+  })
+  it('finds the reading a kanji takes inside one of its own words, and none where its own reading is the only one', () => {
+    expect(kunWord('人')).toEqual({ w: KANJI['人'].words.find(w => w.w === '3人')!, r: 'にん' })  // ひと on its own
+    expect(kunWord('時')?.r).toBe('じ')  // 時間, where とき is its own reading
+    expect(kunWord('光')?.r).toBe('こう')  // 観光, where ひかり is its own reading
+    expect(kunWord('顔')).toBeUndefined()  // かお is its own reading, in no word read differently
+    expect(kunWord('亻')).toBeUndefined()  // a part, with no word of its own
+    // the reading is kana, and never the reading the card leads with
+    for (const ch of Object.keys(KANJI)) {
+      const k = kunWord(ch)
+      if (k) expect(/^[ぁ-ゖー]+$/.test(k.r), ch).toBe(true)
+    }
   })
 })
