@@ -4,22 +4,32 @@ import { next, standing } from './levels'
 import { lang } from './lang'
 import { probe, probeDue } from './probe'
 import { type Sib } from './siblings'
-import { status, statusZh, type Kind, type Store } from './srs'
+import { S1, status, statusZh, type Card, type Kind, type Store } from './srs'
 
 /*
-A kanji whose memory has reached a day (srs.ts), of its meaning and of its reading both, is asked again through a word: the word is shown, its reading and
-its meaning are typed, each moving its own memory. Recognising 語 among four meanings is easy long after 日本語 can no longer be read; the word
-is what a reader meets. A kanji with a shorter memory, just learned or just missed, is asked by itself, as when it
-was learned. The answer moves the kanji's own card, so words add no cards: they are the form its question takes.
+A kanji whose meaning's memory has reached a day (srs.ts, status) is asked again through a word: the word is shown, its
+reading and its meaning are typed, each moving its own memory. Recognising 語 among four meanings is easy long after
+日本語 can no longer be read; the word is what a reader meets. A kanji with a shorter meaning, just learned or just
+missed, is asked by itself, as when it was learned. The answer moves the kanji's own card, so words add no cards: they
+are the form its question takes. The gate is the meaning alone (task 23): the reading is typed at a word question, so a
+reading still shorter than a day is asked through one all the same — a reading answered wrong at the card's last
+question goes back to the kanji itself — and word questions are more of the stream than they were when the whole card
+had to be day-old.
 */
 const isHan = (c: string) => /\p{Script=Han}/u.test(c) || c === '々'  // 𠮟 too, outside the usual block
 
 /** The word to review a kanji by: one of its card's words written in kanji alone, two or more (日本, 先生, 今日), all of
- * them seen or assumed known; in the card's order of use, a different one each review. None: the kanji is asked by itself. */
+ * them seen or assumed known; in the card's order of use, a different one each review. None: the kanji is asked by
+ * itself — a memory of minutes, or a reading answered wrong at the card's last question and still short, which goes
+ * back to the kanji itself as when it was learned. A reading never right yet is not a failure: it is what a kanji just
+ * learned has. */
+const failedReading = (c: Card) => !!c.r && c.r.s < S1 && c.h?.[c.h.length - 1]?.[2] === 0
 export function reviewWord(s: Store, id: string): Word | undefined {
   const k = KANJI[id], c = s.cards[id]
   if (lang() === 'zh') return  // Chinese only: no Japanese word is asked through
-  if (!k || !c || status(s, id) !== 'known') return
+  // the meaning's memory of a day (task 23): a card whose reading is still shorter is asked through a word all the
+  // same, since the word's reading is typed — the whole card being day-old left word questions few
+  if (!k || !c || status(s, id, 'm') !== 'known' || failedReading(c)) return
   const fit = k.words.filter((w, i) => [...w.w].length >= 2 && [...w.w].every(ch => isHan(ch) && (ch === id || ch === '々' || standing(s, ch) !== 'new'))
     && k.words.findIndex(x => x.w === w.w) === i)  // a word with two readings (紅葉 こうよう, もみじ) once
   return fit.length ? fit[c.reps % fit.length] : undefined
@@ -30,7 +40,9 @@ export function reviewWord(s: Store, id: string): Word | undefined {
 export function reviewWordZh(s: Store, id: string): ZhWord | undefined {
   const h = HANZI[id], c = s.cards[id]
   if (lang() === 'jp') return  // Japanese only: no Mandarin word is asked through
-  if (!h || !c || status(s, id, 'm') !== 'known' || statusZh(s, id) !== 'known') return
+  // the meaning's memory of a day, as for the Japanese word (task 23): the word's pinyin is typed, so a Mandarin
+  // reading still shorter is asked all the same
+  if (!h || !c || status(s, id, 'm') !== 'known' || failedReading(c)) return
   const fit = h.zw.filter((w, i) => [...w.t].length >= 2 && h.zw.findIndex(x => x.t === w.t) === i
     && [...w.t].every(ch => { const k = CARD_OF.get(ch); return !!k && (k === id || standing(s, k) !== 'new') }))
   return fit.length ? fit[c.reps % fit.length] : undefined

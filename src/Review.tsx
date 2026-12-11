@@ -32,8 +32,10 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   const zword = useMemo(() => byWord && which === 'z' ? reviewWordZh(store, id) : undefined, [id, byWord])
   const [res, setRes] = useState<Result | null>(null)
   const [shown, setShown] = useState(false)
-  // every other review of a kanji with a course line that fits: the line first; right, it counts as the meaning and
-  // reading both; a miss leads to the kanji's own question, whose answer counts instead
+  // a kanji with a course line that fits: the line first; right, it counts as the meaning and reading both; a miss
+  // leads to the kanji's own question, whose answer counts instead. Every other review, and every review where no
+  // word would be asked (task 23), so a sentence stands where a word would have stood rather than leaving the kanji's
+  // own question
   const line = useMemo(() => k && asks(store, 'sentences') && (store.cards[id]?.reps ?? 0) % 2 === 1 ? pickLine(store, id) : null, [id])
   const [lineDone, setLineDone] = useState(false)
   // the kanji read inside one of its own words, differently from the reading its card leads with (data.ts, kunWord):
