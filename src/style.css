@@ -477,6 +477,8 @@ main > .card, .learn > .card, .learn > .revealed { margin-block: auto; width: 10
 .start { max-width: 420px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .start p { margin: 0 0 6px; }
 .start .next { justify-content: center; }
+/* which script is asked about, at the start (task 10): three buttons in a row, before the two level lists */
+.start .langs { display: flex; gap: 10px; flex-wrap: wrap; }
 .start .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .start .lists > div { display: flex; flex-direction: column; gap: 10px; }
 .start .lists > div::before { font-size: 13px; color: var(--muted); }

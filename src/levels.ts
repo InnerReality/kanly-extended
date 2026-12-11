@@ -1,5 +1,6 @@
 import { COMP, D, KANJI, ORDER, POS, extraStrokes, type Tree } from './data'
 import { HANZI } from './hanzi'
+import { inScript, lang } from './lang'
 import { confusions, type Sib } from './siblings'
 import { B, held, missedFor, recall, status, statusZh, type Answer, type Aspect, type Status, type Store } from './srs'
 
@@ -261,6 +262,9 @@ export const upcoming = (s: Store, tau: number, n = 9): string[] => fresh(s, tau
 function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; hook?: Sib } {
   // the edge the chances are read against: the fitted one, or a draw over its interval while the fit is loose
   const m = assumed(s), t = temp(s), l = lam(s), seed = s.seed ?? 0
+  // which characters the stream may ask about (lang.ts): the ones of the script asked, gathered once rather than
+  // asked of every kanji in the loop below
+  const script = lang() === 'both' ? null : new Set(Object.keys(KANJI).filter(ch => inScript(ch)))
   const seen = new Set(Object.keys(s.cards))
   const shapes = new Set<string>()
   seen.forEach(id => KANJI[id] ? walk(KANJI[id].tree, shapes) : shapes.add(id))
@@ -273,6 +277,7 @@ function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; ho
     let best = '', top = -Infinity
     for (const [ch, k] of Object.entries(KANJI)) {
       if (seen.has(ch)) continue
+      if (script && !script.has(ch)) continue  // Japanese only: no character without a Japanese word (lang.ts)
       // nothing is left out for being likely known: its weight has the chance that it is not, so an N2 learner is
       // asked about 時 after all that is less sure, and whoever knows every kanji is still asked, the least sure first.
       // Leaving out what was over 90% likely left nothing to ask after two right answers at N1, or 57 from none

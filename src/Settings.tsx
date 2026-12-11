@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, LEVELS, T, interval, known, startAt } from './levels'
 import { applyKana, loadKana, loadPace, loadRomaji, savePace, saveRomaji } from './prefs'
+import { LANGS, lang, saveLang, type Lang } from './lang'
 import { explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
 
@@ -68,6 +69,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
   const [pace, setPace] = useState(loadPace)
   const [kana, setKana] = useState(loadKana)
   const [rom, setRom] = useState(loadRomaji)
+  const [l, setL] = useState<Lang>(() => lang())
   /** Another starting level, off the list or a number of one's own: logged when it is another than the one set. */
   const begin = (l: { mu: number; T: number; label?: string }) => {
     if (l.mu !== store.start?.mu) track('start', { mu: l.mu, ...(l.label && { level: l.label.split(', ')[0] }), in: 'settings' })
@@ -104,6 +106,13 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
       <span className="c">
         <Switch on={rom} label="the romaji of a Japanese reading" flip={on => { setRom(on); saveRomaji(on); track('romaji', { on }) }} />
         <span className="said">{rom ? 'on the card, in a question, and under a sentence' : 'the readings in kana only'}</span>
+      </span>
+      {/* which script is asked about: what a review asks, which words and lines are offered, which rows a card shows
+          and what it says aloud (lang.ts). Asked at the start (Learn.tsx, Start); set here as well */}
+      <span className="l">Asked about</span>
+      <span className="c">
+        <span className="run">{LANGS.map(x => <button key={x.l} className={'link' + (l === x.l ? ' on' : '')} onClick={() => { setL(x.l); saveLang(x.l); track('lang', { l: x.l, in: 'settings' }) }}>{x.label}</button>)}</span>
+        <span className="said">{LANGS.find(x => x.l === l)!.said}</span>
       </span>
       <span className="l">Read aloud</span>
       <span className="c">

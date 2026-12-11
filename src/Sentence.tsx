@@ -5,6 +5,7 @@ import { KANJI } from './data'
 import type { Store } from './srs'
 import { knows } from './Card'
 import { loadRomaji } from './prefs'
+import { lang, ofLine } from './lang'
 
 const HAN = /[㐀-鿿]/
 /** Each Chinese form (traditional, simplified) to its Japanese kanji, to ask whether a Chinese character is known. */
@@ -25,11 +26,13 @@ function knownShare(store: Store, l: Line) {
 }
 
 /** A line to ask for a kanji: one of its Assimil lines, from either course, with at least three in four of its
- * characters known and a recording, the shorter ones first; null if none fits. */
+ * characters known and a recording, the shorter ones first; null if none fits. A Japanese-only learner is offered no
+ * Chinese line and a Chinese-only one no Japanese (lang.ts, ofLine). */
 export function pickLine(store: Store, el: string): string | null {
+  const l = lang()
   // Assimil's own lines first (they have a recording); Tatoeba's when none fits
-  const fit = (list: string[]) => list.filter(id => (LINES[id]?.a || LINES[id]?.tb) && LINES[id].en && knownShare(store, LINES[id]) >= 0.75)
-  let ids = fit(HANZI[el]?.as ?? [])
+  const fit = (list: string[]) => list.filter(id => (LINES[id]?.a || LINES[id]?.tb) && LINES[id].en && knownShare(store, LINES[id]) >= 0.75 && ofLine(l, LINES[id].c))
+  let ids = l === 'zh' ? [] : fit(HANZI[el]?.as ?? [])
   if (!ids.length) ids = fit(TATOEBA[el] ?? [])
   if (!ids.length) return null
   const short = ids.sort((a, b) => textOf(LINES[a]).length - textOf(LINES[b]).length).slice(0, 6)

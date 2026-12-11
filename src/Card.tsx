@@ -7,6 +7,7 @@ import { marks, standing } from './levels'
 import { track } from './track'
 import { Faces } from './Faces'
 import { hoverSay, speak, spoken } from './speech'
+import { lang } from './lang'
 import { hovers, tapped } from './pointer'
 import { notes, setNote } from './notes'
 import { loadRomaji } from './prefs'
@@ -93,7 +94,7 @@ export const fmtKun = (r: string) => {
  * and the Middle Chinese reconstruction (row 3). A row with nothing in it takes no room. Click or tap one to hear it;
  * a mouse resting on it also says it and shows the words that use it; under a mouse or tapped it has the app's
  * tooltip, which says the share in words. A character beyond jōyō shows the Japanese readings only where Japanese
- * words read them (jpReadings): 禾 カ, and nothing of 麼 ビ. */
+ * words read them (jpReadings): 禾 カ, and nothing of 麼 ビ. Chinese only (lang.ts) shows no Japanese reading row. */
 export function Readings({ ch, hover, setHover, className, first, last }: { ch: string; hover?: string | null; setHover?: (r: string | null) => void; className?: string; first?: React.ReactNode; last?: React.ReactNode }) {
   const k = KANJI[ch]
   // a character beyond jōyō shows the Japanese readings Japanese words read (禾 カ), and none where no word does
@@ -107,7 +108,7 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
   return (
     <div className={'readings' + (className ? ' ' + className : '')}>
       <div className="row">{first}</div>
-      <div className="row">{jpReadings(ch).map(({ r, share }) => (
+      <div className="row">{lang() === 'zh' ? null : jpReadings(ch).map(({ r, share }) => (
         <button key={r} className={'rd' + (k.written && share < RARE ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
           onClick={e => { speak(say(r)); if (tapped()) { setSaid([r, Date.now()]); showReading(e, ch, r, true) } }} onPointerEnter={e => { if (hovers(e)) { setHover?.(r); hoverSay(say(r)); showReading(e, ch, r, false) } }} onPointerLeave={e => { if (hovers(e)) { setHover?.(null); hoverSay(null); hideTip() } }}>
           <span className="kana">{isOn(r) ? r : fmtKun(r)}<span className={'romaji' + (said?.[0] === r ? ' said' : '')} key={said?.[0] === r ? said[1] : 0}>{isOn(r) ? hira(r) : kata(bare(r).replace('.', ''))}{rom && ` ${romaji(r)}`}</span></span>{k.written && share >= 0.01 && <span className="pct">{Math.round(share * 100)}%</span>}
@@ -385,7 +386,8 @@ export function Card({ el, store, open, autoSpeak = false, got, word, say }: { e
   const t = treeOf(el)
   useEffect(() => {
     if (!autoSpeak) return
-    if (say === 'zh') { const t = HANZI[el]?.t; if (t) speakZh(t); return }
+    // Chinese only says the Mandarin, whether the question asked was the Mandarin one or not
+    if (say === 'zh' || lang() === 'zh') { const t = HANZI[el]?.t; if (t) speakZh(t); return }
     const s = spoken(el)
     if (s) speak(s)
   }, [el, autoSpeak, say])
@@ -437,7 +439,8 @@ export function Card({ el, store, open, autoSpeak = false, got, word, say }: { e
         {/* the kanji drawn, its readings under it, and its strokes behind a button: one centred column */}
         <div className="top">
           {HANZI[el] ? <Trio el={el} /> : <Animated key={el} el={el} className="big" />}
-          {k && <Readings ch={el} hover={hover} setHover={setHover} className={'aside' + (got?.reading ? ' got' : '')} first={<Mandarin el={el} />} last={<MiddleChinese el={el} />} />}
+          {/* Japanese only: no Mandarin row and no Middle Chinese row (lang.ts) */}
+          {k && <Readings ch={el} hover={hover} setHover={setHover} className={'aside' + (got?.reading ? ' got' : '')} first={lang() === 'jp' ? undefined : <Mandarin el={el} />} last={lang() === 'jp' ? undefined : <MiddleChinese el={el} />} />}
           {k && <Strokes el={el} />}
         </div>
         <h2 className={got?.meaning ? 'got' : ''}><Faces el={el} />{gloss(el)}</h2>

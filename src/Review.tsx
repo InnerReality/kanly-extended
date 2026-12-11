@@ -5,6 +5,7 @@ import { answer, answerZh, weakerReading, weakest } from './srs'
 import { Card, Glyph } from './Card'
 import { Quiz, type Result } from './Quiz'
 import { WordQuiz, ZhWordQuiz } from './WordQuiz'
+import { lang } from './lang'
 import { reviewWord, reviewWordZh } from './words'
 import { track } from './track'
 import type { Item } from './Learn'
@@ -19,7 +20,14 @@ import { asks } from './words'
 export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id: string; byWord: boolean }) {
   const k = KANJI[id]
   // the weaker reading is the one asked: the Japanese one through a word or by itself, the Mandarin one by itself
-  const which = useMemo(() => { const c = store.cards[id]; return !c || !k ? 'r' : !c.z && HANZI[id]?.py.length ? 'z' : weakerReading(c, Date.now()) }, [id])
+  // (Review.tsx). Japanese only asks the Japanese, Chinese only the Mandarin, and both the weaker of the two (lang.ts)
+  const which = useMemo(() => {
+    const c = store.cards[id], l = lang()
+    if (!c || !k) return 'r'
+    if (l === 'zh') return HANZI[id]?.py.length ? 'z' : 'r'
+    if (l === 'jp') return 'r'
+    return !c.z && HANZI[id]?.py.length ? 'z' : weakerReading(c, Date.now())
+  }, [id])
   const word = useMemo(() => byWord && which === 'r' ? reviewWord(store, id) : undefined, [id, byWord])
   const zword = useMemo(() => byWord && which === 'z' ? reviewWordZh(store, id) : undefined, [id, byWord])
   const [res, setRes] = useState<Result | null>(null)

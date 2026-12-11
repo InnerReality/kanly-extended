@@ -3,6 +3,7 @@ import { HANZI, LINES, TATOEBA, hoverSayZh, sayLine, speakZh, type Line } from '
 import { romaji, type Word } from './data'
 import { speak } from './speech'
 import { loadRomaji } from './prefs'
+import { lang, ofLine } from './lang'
 import { showTip, hideTip } from './Card'
 import { hovers } from './pointer'
 import rawMC from './data/mc.json'
@@ -137,17 +138,20 @@ export function WordPairs({ el, jp, limit, more, toggle }: { el: string; jp: Wor
 /** Japanese words already shown beside their Chinese twin. */
 export const twins = (el: string) => new Set((HANZI[el]?.zw ?? []).map(w => w.jp).filter(Boolean) as string[])
 
-/** The Assimil lines with this character, from both courses. */
+/** The Assimil lines with this character, from both courses — or from the one asked about alone, Japanese only showing
+ * its Japanese lines and Chinese only its Chinese ones (lang.ts, ofLine). */
 export function AssimilLines({ el }: { el: string }) {
   const h = HANZI[el]
   const [more, setMore] = useState(false)
-  const all = [...(h?.as ?? []), ...(TATOEBA[el] ?? [])]
+  const l = lang()
+  const all = [...(h?.as ?? []), ...(TATOEBA[el] ?? [])].filter(i => ofLine(l, LINES[i].c))
   if (!all.length) return null
   const chars = [...new Set([el, h.t, h.s])]
   const cn = all.filter(i => LINES[i].c === 'cn'), jp = all.filter(i => LINES[i].c === 'jp')
   const first = [...cn.slice(0, 2), ...jp.slice(0, 2)]
   const rest = all.filter(i => !first.includes(i))
-  const count = `${cn.length} Chinese · ${jp.length} Japanese`
+  // the count of what is offered: both courses when both are asked, and the one alone when only one is (lang.ts)
+  const count = l === 'both' ? `${cn.length} Chinese · ${jp.length} Japanese` : cn.length ? `${cn.length} Chinese` : `${jp.length} Japanese`
   return <section className="assimil">
     <h3 className="sec obvious">sentences <span className="acount">{count}</span></h3>
     <ul className="alines">{(more ? [...first, ...rest] : first).map(id => <LineRow key={id} id={id} chars={chars} />)}</ul>

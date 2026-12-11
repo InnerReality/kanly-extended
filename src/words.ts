@@ -1,6 +1,7 @@
 import { KANJI, reads, type Word } from './data'
 import { CARD_OF, HANZI, type ZhWord } from './hanzi'
 import { next, standing } from './levels'
+import { lang } from './lang'
 import { probe, probeDue } from './probe'
 import { type Sib } from './siblings'
 import { status, statusZh, type Kind, type Store } from './srs'
@@ -17,6 +18,7 @@ const isHan = (c: string) => /\p{Script=Han}/u.test(c) || c === '々'  // 𠮟 t
  * them seen or assumed known; in the card's order of use, a different one each review. None: the kanji is asked by itself. */
 export function reviewWord(s: Store, id: string): Word | undefined {
   const k = KANJI[id], c = s.cards[id]
+  if (lang() === 'zh') return  // Chinese only: no Japanese word is asked through
   if (!k || !c || status(s, id) !== 'known') return
   const fit = k.words.filter((w, i) => [...w.w].length >= 2 && [...w.w].every(ch => isHan(ch) && (ch === id || ch === '々' || standing(s, ch) !== 'new'))
     && k.words.findIndex(x => x.w === w.w) === i)  // a word with two readings (紅葉 こうよう, もみじ) once
@@ -27,6 +29,7 @@ export function reviewWord(s: Store, id: string): Word | undefined {
  * more, every other one seen or assumed known; its pinyin and its meaning are typed. */
 export function reviewWordZh(s: Store, id: string): ZhWord | undefined {
   const h = HANZI[id], c = s.cards[id]
+  if (lang() === 'jp') return  // Japanese only: no Mandarin word is asked through
   if (!h || !c || status(s, id, 'm') !== 'known' || statusZh(s, id) !== 'known') return
   const fit = h.zw.filter((w, i) => [...w.t].length >= 2 && h.zw.findIndex(x => x.t === w.t) === i
     && [...w.t].every(ch => { const k = CARD_OF.get(ch); return !!k && (k === id || standing(s, k) !== 'new') }))
