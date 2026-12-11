@@ -6,6 +6,12 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.9
+
+One fix found while checking the last four: a word that stands twice in a character's words is shown once.
+
+- The Chinese words of a character are listed once each: 方 stood 地方 twice and 分 stood 分子 twice, each with another reading, so React warned about two rows under one key and could drop one; the first of each is the row shown.
+
 ## 0.2.8
 
 Four fixes from the list: the readings' room, the Mandarin readings, the kana practice, and 万 beside 方.
