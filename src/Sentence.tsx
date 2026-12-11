@@ -1,6 +1,6 @@
 import './sentence.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { HANZI, LINES, TATOEBA, sayLine, type Line } from './hanzi'
+import { HANZI, LINES, TATOEBA, sayLine, type Line, type ZhWord } from './hanzi'
 import { KANJI } from './data'
 import type { Store } from './srs'
 import { knows } from './Card'
@@ -25,9 +25,26 @@ function knownShare(store: Store, l: Line) {
   return cs.length ? cs.filter(c => isKnown(store, c)).length / cs.length : 0
 }
 
+/** The word the line makes of this character, taken from the kanji's own Chinese words (hanzi.ts, zw): the most used
+ * one the line actually contains, in whichever form the line prints it (traditional or simplified), with its pinyin
+ * and gloss — or its Japanese reading and gloss where the line is Japanese (jp, jr, jg). 当时 in "当时，他身无分文。"
+ * for 時: dāng shí, "then; at that time" — a meaning 時 does not have on its own. Undefined where the character
+ * stands as a word of its own in the line, which is what a sentence question is asked of first (pickLine). */
+export type Compound = { w: string; p: string; g: string; jp?: string; jr?: string; jg?: string }
+export function compoundOf(l: Line, el: string): Compound | undefined {
+  const t = textOf(l)
+  const fit = (HANZI[el]?.zw ?? []).filter(w => t.includes(w.t) || t.includes(w.s)).sort((a, b) => b.f - a.f)
+  const w = fit[0]
+  if (!w) return undefined
+  return { w: t.includes(w.t) ? w.t : w.s, p: w.p, g: w.g, ...(w.jp && { jp: w.jp, jr: w.jr, jg: w.jg }) }
+}
+
 /** A line to ask for a kanji: one of its Assimil lines, from either course, with at least three in four of its
  * characters known and a recording, the shorter ones first; null if none fits. A Japanese-only learner is offered no
- * Chinese line and a Chinese-only one no Japanese (lang.ts, ofLine). */
+ * Chinese line and a Chinese-only one no Japanese (lang.ts, ofLine).
+ * A line where the character stands as a word of its own comes first (644 kanji have such a line, 1584 have none):
+ * the sentence then asks about the character itself rather than about a compound whose meaning is not its own. Where
+ * only compound lines exist the compound is shown with its reading and gloss on help and after a miss (compoundOf). */
 export function pickLine(store: Store, el: string): string | null {
   const l = lang()
   // Assimil's own lines first (they have a recording); Tatoeba's when none fits
@@ -35,7 +52,9 @@ export function pickLine(store: Store, el: string): string | null {
   let ids = l === 'zh' ? [] : fit(HANZI[el]?.as ?? [])
   if (!ids.length) ids = fit(TATOEBA[el] ?? [])
   if (!ids.length) return null
-  const short = ids.sort((a, b) => textOf(LINES[a]).length - textOf(LINES[b]).length).slice(0, 6)
+  const short = ids
+    .sort((a, b) => (compoundOf(LINES[a], el) ? 1 : 0) - (compoundOf(LINES[b], el) ? 1 : 0) || textOf(LINES[a]).length - textOf(LINES[b]).length)
+    .slice(0, 6)
   return short[Math.floor(Math.random() * short.length)]
 }
 
@@ -72,7 +91,9 @@ function JpText({ l, store, el }: { l: Line; store: Store; el: string }) {
  * its button — the pinyin of a Chinese line, and of a Japanese one its romaji where the setting allows it (prefs.ts,
  * loadRomaji) or, where it does not, the readings in kana of the characters of the sentence that are not learned yet.
  * A miss is not held against the kanji: its own question follows, and that answer is the one that counts. "Not sure"
- * (0) marks the line it says and goes on the same way, as in the pronunciation quizzes. */
+ * (0) marks the line it says and goes on the same way, as in the pronunciation quizzes. Where the line makes a word
+ * of the character asked whose meaning is not its own (当时 dāng shí, "then", for 時), that word is shown with its
+ * reading and gloss on help and after a miss (compoundOf), so the option can be reached from the word. */
 export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string; store: Store; onDone: (right: boolean) => void }) {
   const l = LINES[id]
   const opts = useMemo(() => shuffle([l.en, ...others(id)]), [id])
@@ -108,6 +129,10 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
   const rd = l.c === 'cn' || rom ? l.rd : ''   // the line's own reading as text: pinyin, or the romaji where allowed
   const kana = unk.join(' · ')                 // the readings of its unlearned characters, in kana
   const said = rd || kana                      // what stands where the romaji is off, and what "show reading" says
+  // the word the line makes of this character, with its reading and gloss: shown with the reading and after a miss,
+  // since what the line says is the word's meaning and not the character's own (compoundOf)
+  const comp = useMemo(() => compoundOf(l, el), [id, el])
+  const compText = comp ? (l.c === 'jp' && comp.jp ? `${comp.jp} ${comp.jr} — ${comp.jg}` : `${comp.w} ${comp.p} — ${comp.g}`) : ''
   return (
     <div className="quiz sentence-quiz">
       <div className={'sprompt ' + l.c}>
@@ -115,6 +140,7 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
         <span className="stext">{l.c === 'jp' ? <JpText l={l} store={store} el={el} /> : [...textOf(l)].map((c, i) => <span key={i} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : ''}>{c}</span>)}</span>
       </div>
       {!miss && said && (help || (l.c === 'cn' && unknown)) && <p className="srd">{said}</p>}
+      {(help || miss) && compText && <p className="srd comp">{compText}</p>}
       {miss && (
         <div className="srd said">
           <button className="play" disabled={!l.a && !l.tb} onClick={() => sayLine(l)} aria-label={l.a ? 'hear the recording' : 'hear it read aloud'}>{l.a || l.tb ? '▶' : '·'}</button>
