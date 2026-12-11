@@ -6,6 +6,15 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.8
+
+Four fixes from the list: the readings' room, the Mandarin readings, the kana practice, and 万 beside 方.
+
+- The romaji of a Japanese reading stands below it; where a row of readings wraps to a second line, the lines now stand far enough apart that the romaji of the first no longer lies on the second (分 and 生 both wrap).
+- Every Mandarin reading of a character is shown, not only the first: 行 shows háng, héng and xíng, each its own button, the first still labelled Mandarin and the rest saying which reading they are.
+- A setting, Kana practice, skips the kana asked between characters: with it off the stream asks only kanji and hanzi, while the table of kana stays where it is offered.
+- 万 is listed under look-alikes on 方's card, and 方 under 万's: the two are written alike though neither is the other with a part changed, so the parts did not find them.
+
 ## 0.2.7
 
 The Mandarin side, measured by how often characters are written.
