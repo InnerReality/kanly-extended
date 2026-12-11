@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KANJI, hasJp } from './data'
 import { LEVELS, levelOf, mu, startAt, update, zhEdge } from './levels'
 import { zRankOf } from './hanzi'
-import { BAND, DECAY, EVERY_MAX, EVERY_MIN, confirms, gap, graded, probe, probeDue, sampled, surprise, withSample } from './probe'
+import { BAND, DECAY, EVERY_MAX, EVERY_MIN, confirms, gap, graded, probe, probeDue, probeZh, sampled, surprise, withSample } from './probe'
 import { empty } from './srs'
 
 const n5 = LEVELS.find(l => l.label.startsWith('JLPT N5'))!
@@ -66,5 +66,18 @@ describe('the probe', () => {
     const g = graded(one, second.el, 1 + DECAY, false, false, {}, true)
     expect(Object.keys(g.cards).length).toBe(0)                    // no card: the probe tests the prior, it does not teach
     expect(g.zm).toBeDefined()                                     // and the Chinese edge moved
+  })
+  it('a probe is drawn only in the script asked about', () => {
+    const g = globalThis as unknown as { localStorage?: Storage }
+    const only = (l: string) => { g.localStorage = { getItem: () => l, setItem: () => {} } as unknown as Storage }
+    const zh2 = { ...at(n5.mu), zh: 2 }
+    try {
+      only('jp')   // Chinese is not asked about, so no Chinese probe: its edge is fitted from these answers instead
+      expect(probe(at(n5.mu), 1)?.zh).toBe(false)
+      expect(probeZh(zh2, 1)).toBeUndefined()
+      only('zh')   // and the other way: Japanese is not asked about, so no Japanese probe either
+      expect(typeof probeZh(zh2, 1)).toBe('string')
+      expect(probe(at(n5.mu), 1)).toBeUndefined()
+    } finally { delete g.localStorage }
   })
 })

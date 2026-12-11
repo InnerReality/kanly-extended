@@ -131,7 +131,9 @@ function Probe({ el, store, open, autoSpeak, done, learned, zh }: Item & { el: s
 
 const HSK = [1, 2, 3, 4, 5, 6, 7]
 /** How much is known already, in each language: a Japanese level (JLPT or kanji kentei) and a Chinese one (HSK 3.0);
- * either may be none yet. A character counts as known by meaning if either covers it, its reading in that language. */
+ * either may be none yet. Both are asked whatever script is to be practised (lang.ts): turning Chinese off says what
+ * is to be learned, not what is known, and a Chinese native who has turned it off still stands at an HSK level. A
+ * character counts as known by meaning if either covers it, its reading in that language. */
 function Start({ begin }: { begin: (l: typeof LEVELS[number], zh: number) => void }) {
   const [jp, setJp] = useState<typeof LEVELS[number]>(LEVELS[0])
   const [zh, setZh] = useState(0)
@@ -147,18 +149,18 @@ function Start({ begin }: { begin: (l: typeof LEVELS[number], zh: number) => voi
       <p className="sub small">{LANGS.find(x => x.l === l)!.said}. It can be set again in settings.</p>
       <p>How much do you know already?</p>
       <div className="lists two">
-        {l === 'zh' ? null : <div>
+        <div>
           <h3>Japanese</h3>
           <button className={pick(jp === LEVELS[0])} onClick={() => setJp(LEVELS[0])}>none yet</button>
           {['JLPT', 'kentei'].map(kind => LEVELS.filter(l => l.label.startsWith(kind)).map(l => (
             <button key={l.label} className={pick(jp === l)} onClick={() => setJp(l)}>{l.label.split(', ')[0].replace(/^(JLPT|kentei) /, '')}<span className="n">{l.label.split(', ')[1]}</span></button>
           )))}
-        </div>}
-        {l === 'jp' ? null : <div>
+        </div>
+        <div>
           <h3>Chinese</h3>
           <button className={pick(zh === 0)} onClick={() => setZh(0)}>none yet</button>
           {HSK.map(n => <button key={n} className={pick(zh === n)} onClick={() => setZh(n)}>HSK {n === 7 ? '7–9' : n}<span className="n">{Object.values(HANZI).filter(h => h.hsk && h.hsk <= n).length} characters</span></button>)}
-        </div>}
+        </div>
       </div>
       <button className="next go" onClick={start}>start</button>
       <p className="sub small">A rough guess is fine. Each character's meaning is asked, then its Mandarin and its Japanese reading.</p>

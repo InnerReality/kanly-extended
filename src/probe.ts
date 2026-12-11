@@ -1,5 +1,6 @@
 import { KANJI, hasJp } from './data'
 import { HANZI, zRankOf } from './hanzi'
+import { lang } from './lang'
 import { draw, fitAll, levelOf, mu, pOf, PRIOR, zhEdge } from './levels'
 import { answer, meet, S1, type Answer, type Fit, type Store } from './srs'
 
@@ -37,9 +38,10 @@ export const probeDue = (s: Store) => draw(s.seed ?? 0, answers(s)) < 1 / gap(s)
 
 /** The characters a Chinese probe is drawn from: those around the frontier of Chinese knowledge, within this many
  * characters of the order, not asked lately. Which of the two priors a probe tests is what the learner stands at,
- * and the answer says. */
+ * and the answer says. None is drawn where Mandarin is not asked about (lang.ts): the question would be asked in the
+ * script the learner turned off. The Chinese edge is still fitted from the answers in the other script. */
 export function probeZh(s: Store, now: number): string | undefined {
-  if (!s.zh) return undefined
+  if (lang() === 'jp') return undefined
   const seed = s.seed ?? 0
   const edge = zhEdge(s)
   const band = Object.keys(HANZI).filter(ch => !sampled(s, ch, now) && Math.abs(zRankOf(ch) - edge) <= BAND)
@@ -56,6 +58,7 @@ export function probe(s: Store, now: number): { el: string; learned: boolean; zh
   const seed = s.seed ?? 0
   const zh = Object.keys(s.samples ?? {}).length % 2 === 1 ? probeZh(s, now) : undefined
   if (zh) return { el: zh, learned: !!s.cards[zh], zh: true }
+  if (lang() === 'zh') return undefined  // Japanese is not asked about, so nothing here tests the Japanese prior
   const band = Object.keys(KANJI).filter(ch => hasJp(ch) && !sampled(s, ch, now) && Math.abs(levelOf(ch) - start.mu) <= BAND)
   const fresh = band.filter(ch => !s.cards[ch]), learned = band.filter(ch => !!s.cards[ch])
   const pool = fresh.length ? fresh : learned

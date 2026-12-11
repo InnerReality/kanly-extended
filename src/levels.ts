@@ -190,8 +190,10 @@ stands at the 943rd most used character. A character the dictionary does not kno
 // characters that have a Chinese frequency
 const ZCOUNT = new Map(Array.from({ length: 10 }, (_, n) => [n, ZORD.filter(c => (HANZI[c]?.hsk || 8) <= n).length]))
 /** How many characters stand at or below the frontier for the level picked: the level's own list counted among the
- * characters that have a Chinese frequency. */
-export const zStart = (level?: number) => ZCOUNT.get(level ?? 0) ?? ZORD.length
+ * characters that have a Chinese frequency. None yet — the level 0, or none given — stands four blurs below the
+ * front of the order, so that nothing is assumed known in Chinese (the most used character is one in fifty thousand),
+ * and the answers move the frontier up from there. */
+export const zStart = (level?: number) => (level ?? 0) <= 0 ? -4 * WZ : (ZCOUNT.get(level ?? 0) ?? ZORD.length)
 /** How wide the Chinese frontier is taken to be, in characters of the Chinese order: half known at the frontier,
  * hardly known WZ above it. */
 export const WZ = 250
@@ -200,20 +202,24 @@ export const WZ = 250
 export const zhEdge = (s: Store) => s.zm ?? zStart(s.zh)
 /** The chance a Mandarin reading was known before: the Chinese frontier over the order, blurred by WZ. A curve, where
  * it was a step (0.9 within the level, 0.3 one above): a frontier is not a line drawn between two levels, and the
- * characters just above it are met in the words of the level below. */
-export const pZh = (s: Store, el: string) => s.zh ? pCn(el, zhEdge(s)) : 0
+ * characters just above it are met in the words of the level below. It stands whatever script is asked about
+ * (lang.ts): Mandarin turned off says nothing of what the learner knows in Chinese, and a store with no Chinese level
+ * stands at the front of the order and is moved by the answers. */
+export const pZh = (s: Store, el: string) => pCn(el, zhEdge(s))
 /** The chance the character is known in Chinese, at the Chinese edge: the frontier over the order, blurred. */
 const pCn = (el: string, cn: number) => Phi((cn - zRankOf(el) + 0.5) / WZ)
 /** The chance the meaning is known: the Japanese edge, joined with the Chinese one. Either frontier covers it, so
- * they are joined and not taken as the higher: 1 − (1 − p_jp)(1 − p_cn). */
-export const pMean = (el: string, mu: number, t: number, lam: number, cn?: number) => {
+ * they are joined and not taken as the higher: 1 − (1 − p_jp)(1 − p_cn). Both frontiers stand whether or not the
+ * script is asked about (lang.ts): a Chinese native practising Japanese only still knows the characters Chinese
+ * covers, and turning Japanese off does not say they know none of it. */
+export const pMean = (el: string, mu: number, t: number, lam: number, cn: number) => {
   const jp = pKnown(el, mu, t, lam)
-  return cn === undefined ? jp : 1 - (1 - jp) * (1 - pCn(el, cn))
+  return 1 - (1 - jp) * (1 - pCn(el, cn))
 }
 /** p(known) for this learner: meaning and reading both, or the one asked for (of). The meaning is known in Japanese
  * or in Chinese; the Japanese reading by the Japanese level alone, since no Chinese knowledge gives it. */
 export const pOf = (s: Store, el: string, of?: Aspect) => {
-  const p = pMean(el, mu(s, of), temp(s), lam(s), s.zh ? zhEdge(s) : undefined)
+  const p = pMean(el, mu(s, of), temp(s), lam(s), zhEdge(s))
   return of === 'r' ? pKnown(el, mu(s, of), temp(s), lam(s)) : p
 }
 export const standingZh = (s: Store, el: string): Standing => statusZh(s, el) ?? (pZh(s, el) > 0.5 ? 'assumed' : 'new')
@@ -302,7 +308,7 @@ export const upcoming = (s: Store, tau: number, n = 9): string[] => fresh(s, tau
  * the hook took the first from, when it did. */
 function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; hook?: Sib } {
   // the edge the chances are read against: the fitted one, or a draw over its interval while the fit is loose
-  const m = assumed(s), t = temp(s), l = lam(s), seed = s.seed ?? 0, cn = s.zh ? zhEdge(s) : undefined
+  const m = assumed(s), t = temp(s), l = lam(s), seed = s.seed ?? 0, cn = zhEdge(s)
   // which characters the stream may ask about (lang.ts): the ones of the script asked, gathered once rather than
   // asked of every kanji in the loop below
   const script = lang() === 'both' ? null : new Set(Object.keys(KANJI).filter(ch => inScript(ch)))
@@ -461,10 +467,15 @@ export function zFit(zh: number, answers: Answer[], jpm: number): number {
 /** Both edges fitted to the answers: the Japanese one over its grid, the Chinese one over the ranks of the Chinese
  * order. Each is weighted by how much the other's prior does not explain the answers, so neither is credited twice
  * for what the other language already knows, and the two priors are fitted against each other's starting estimate,
- * not iterated. */
+ * not iterated.
+ *
+ * Every answer fits both, whichever script it was asked in (lang.ts): a right answer on a character the Chinese
+ * frontier covers is second-hand evidence of Chinese knowledge too, so a learner who has turned Chinese off still
+ * moves its edge, and the Japanese edge moves from Mandarin answers the same way. */
 export function fitAll(s: Store, answers: Answer[]): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'sd' | 'zm'> {
-  const jp = posterior(start(s), answers, s.zh ? zhEdge(s) : undefined)
-  return { ...jp, ...(s.zh ? { zm: zFit(s.zh, answers, jp.mus.m) } : {}) }
+  const cn = zhEdge(s)
+  const jp = posterior(start(s), answers, cn)
+  return { ...jp, zm: zFit(s.zh ?? 0, answers, jp.mus.m) }
 }
 
 /** After a kanji's first quiz, its meaning right or not, its reading right or not: the new posterior, of both
@@ -481,7 +492,7 @@ export const Z = 1.96
 export const EXPL = 200
 /** How sure the level is: the posterior spread of the edge, in kanji. Two answers leave it wide (hundreds), eighty
  * narrow it (tens). */
-export const spread = (s: Store) => s.sd ?? posterior(start(s), s.answers ?? [], s.zh ? zhEdge(s) : undefined).sd
+export const spread = (s: Store) => s.sd ?? posterior(start(s), s.answers ?? [], zhEdge(s)).sd
 /** The level as an interval: the fitted edge, Z spreads either side, and how many answers it rests on. */
 export const interval = (s: Store) => { const sd = spread(s), m = mu(s); return { mu: m, sd, lo: m - Z * sd, hi: m + Z * sd, n: (s.answers ?? []).length } }
 /** The uncertainty of what is known of text, as a share: the level's spread carried through each kanji's chance of

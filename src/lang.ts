@@ -5,7 +5,12 @@
  * through (words.ts, reviewWord and reviewWordZh), which characters enter the stream (levels.ts, fresh), which lines a
  * sentence question offers (Sentence.tsx, pickLine), and which rows a card shows and what it says aloud (Card.tsx).
  * A Japanese-only learner is not asked about a Mandarin reading, nor shown 音読み beside 読み; a Chinese-only one is
- * not asked about a Japanese reading, nor shown 読み beside pinyin. */
+ * not asked about a Japanese reading, nor shown 読み beside pinyin.
+ *
+ * What it governs is what is asked and shown, not what is known. The two priors are fitted from every answer,
+ * whichever script it came in (levels.ts, fitAll), and a probe is drawn only in the script asked (probe.ts): turning
+ * Chinese off does not say the learner knows none of it. A Chinese native who has turned it off still stands at an
+ * HSK level, and the Japanese practice is the second-hand evidence that moves the Chinese edge. */
 import { hasJp } from './data'
 import { HANZI } from './hanzi'
 

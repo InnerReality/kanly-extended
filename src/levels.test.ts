@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI } from './data'
 import { zRankOf } from './hanzi'
-import { BEGINNER, EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, start, startAt, update, upcoming, zFit, zStart, zhEdge, pZh } from './levels'
+import { BEGINNER, EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, fitAll, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, start, startAt, update, upcoming, zFit, zStart, zhEdge, pZh } from './levels'
 import { confusions } from './siblings'
 import { knewIt, learn, meet, newSeed, type Answer, type Store } from './srs'
 
@@ -155,7 +155,7 @@ describe('two edges, of meaning and of reading', () => {
   })
   it('finds the meanings of someone who knows 1200 of them and reads 400', () => {
     let s: Store = startAt({ cards: {}, log: [] }, { mu: 400, T: 200 })
-    expect(reach(s, 0).meaning).toBe(reach(s, 0).readingJp)  // nothing says yet that one is ahead
+    expect(reach(s, 0).meaning).toBeCloseTo(reach(s, 0).readingJp, 5)  // nothing says yet that one is ahead
     let x = 7
     const rand = () => (x = (x * 16807) % 2147483647) / 2147483647
     const trace: string[] = []
@@ -275,12 +275,27 @@ describe('two priors', () => {
     expect(pZh(s, '政')).toBeGreaterThan(0.9)            // the seventy-eighth: on HSK 4, but written often
     expect(pZh(s, '顔')).toBeLessThan(0.1)               // the 1461st: beyond a frontier at the 627 HSK 2 has met
     expect(pZh(s, '駅')).toBeLessThan(0.01)              // the 3113rd
-    expect(pZh(blank, '人')).toBe(0)                     // no Chinese level: nothing is known in Mandarin
+    expect(pZh(blank, '人')).toBeLessThan(0.001)         // no Chinese level: the frontier stands below the order, so
+                                                         // even the fifth most used character is unknown in Mandarin
     // the frontier is a position in the order, not a level: the number of characters the level has met
     expect(zhEdge(s)).toBe(zStart(2))
+    expect(zStart(0)).toBeLessThan(0)                    // and none yet stands below the front of the order
     expect(zStart(1)).toBeLessThan(zStart(2))
     expect(zStart(7)).toBeGreaterThan(zStart(3))
     expect(zhEdge(s)).toBeLessThanOrEqual(zRankOf('駅') + 1)
+  })
+  it('the Chinese edge moves on answers whatever script they were asked in', () => {
+    const s = startAt(blank, { mu: 245, T: 189 })   // no Chinese level: the frontier stands below the order
+    const answers = [['人', 1, 1], ['時', 1, 1], ['生', 1, 1]] as Answer[]
+    const fit = fitAll(s, answers)
+    // second-hand evidence: a Chinese native practising Japanese only still knows some Chinese, and these answers
+    // say so, so the edge rises from below the order
+    expect(fit.zm).toBeGreaterThan(zhEdge(s))
+    expect(zhEdge({ ...s, ...fit })).toBeGreaterThan(zhEdge(s))
+    // and the same answers move it when the level is set to none: Mandarin turned off is not knowledge turned off
+    expect(zFit(0, answers, fit.mus!.m)).toBeGreaterThan(zStart(0))
+    // the Japanese edge rises too from these answers, so the two are fitted together, not one after the other
+    expect(fit.mu).toBeGreaterThan(s.mu!)
   })
   it('the meaning is known in either language, and the two are joined, not taken as the higher', () => {
     const n4 = { ...startAt(blank, { mu: 245, T: 189 }), zh: 2 }
@@ -345,7 +360,8 @@ it('the reading is counted for each language apart: the Japanese by its frontier
   const blank: Store = { cards: {}, log: [] }
   const n4 = startAt(blank, { mu: 245, T: 189 })
   const noZh = reach(n4, 0)
-  expect(noZh.readingZh).toBe(0)                                   // no Chinese level picked: nothing read in Mandarin
+  expect(noZh.readingZh).toBeLessThan(0.0001)                       // no Chinese level picked: the frontier stands
+                                                                   // below the order, so nothing is read in Mandarin
   const zh2 = reach({ ...n4, zh: 2 }, 0)
   expect(zh2.readingZh).toBeGreaterThan(0)
   expect(zh2.readingZh).toBeLessThan(zh2.meaning)                   // the Mandarin reading, behind the meaning
