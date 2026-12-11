@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Word } from './data'
 import type { Card as SrsCard } from './srs'
-import { WordRow } from './Card'
 import { isKanji } from './data'
 import { speak } from './speech'
 import { track } from './track'
@@ -9,13 +8,21 @@ import { entries, glosses, meant, readAs } from './words'
 import { HANZI, speakZh, type ZhWord } from './hanzi'
 import { readsPinyin } from './pinyin'
 
-/** The characters of a word, each one opening its own card when it is clicked (task 32): a kanji inside a word stands
- * on its own and its description is reached from here, the way the kanji of a Japanese word on a card are (Card.tsx,
- * WordRow). Kana, and a kanji with no card of its own, stay plain. */
+/** The characters of a word, each one opening its own card when it is clicked (task 32, task 33): a kanji inside a
+ * word stands on its own and its description is reached from here, the way the kanji of a Japanese word on a card
+ * are (Card.tsx, WordRow). Kana, and a kanji with no card of its own, stay plain. */
 function Chars({ text, open }: { text: string; open?: (el: string) => void }) {
   return [...text].map((c, i) => open && isKanji(c)
     ? <span key={i} className="to" onClick={e => { e.stopPropagation(); open(c) }}>{c}</span>
     : <span key={i}>{c}</span>)
+}
+
+/** The Chinese word of a Japanese one, where the Chinese dictionary has it: the same word written the same, or the
+ * Japanese word standing among a kanji's Chinese words. It is shown beside the Japanese word in the answer (task 33),
+ * the way the Japanese word stands beside the Chinese one there. */
+function zhOf(el: string, w: string) {
+  const x = (HANZI[el]?.zw ?? []).find(x => x.jp === w || x.t === w)
+  return x && x.t !== w ? x : undefined
 }
 
 /** A word in kanji; its reading (kana or romaji) and its meaning are typed, then checked: each field turns green or
@@ -23,7 +30,11 @@ function Chars({ text, open }: { text: string; open?: (el: string) => void }) {
  * kanji or more and so no one card to go to; each kanji in the word below shows what it is there under a mouse and
  * opens its card when clicked. A meaning marked wrong can be overruled, in the field itself (a synonym the gloss does
  * not list). "Not sure" (0) fills the fields with the word as its card has it, says it aloud, and goes on as a miss.
- * Enter moves from the reading to the meaning, checks, then goes on. */
+ * Enter moves from the reading to the meaning, checks, then goes on.
+ *
+ * The answer is shown in the template the Mandarin word's answer uses (task 33), so the two look the same: the word
+ * as it stands with its reading over it, the Chinese word of it beside where there is one, and the gloss with what
+ * the word literally means. Every kanji of either word opens its own card. */
 export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: Word; card: SrsCard; open: (el: string) => void; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
@@ -93,8 +104,23 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
           {res && !res.meaning && meaning.trim() && <button className="overrule" type="button" onClick={overrule} aria-label="my meaning was right">I was right</button>}
         </div>
       </div>
-      {/* no kanji of it marked: on a card the red one is the card's own, and here there is no card */}
-      {res && <ul className="words asked"><WordRow w={res.w} ch="" open={open} quiet /></ul>}
+      {/* no kanji of it marked: on a card the red one is the card's own, and here there is no card. The template the
+          Mandarin answer uses, so the two look the same (task 33) */}
+      {res && <ul className="pairs asked">
+        <li className="phead"><span>Japanese</span><span>Chinese</span><span /></li>
+        <li>
+          <button type="button" className="pw" onClick={() => speak(res.w.r)} aria-label={`say ${res.w.w}`}>
+            {res.w.furigana.map(([part, r], i) => r
+              ? <ruby key={i}><Chars text={part} open={open} /><rt>{r}</rt></ruby>
+              : <span key={i}>{part}</span>)}
+          </button>
+          {(() => { const x = zhOf(el, res.w.w); return x
+            ? <button type="button" className="pw zh" onClick={() => speakZh(x.t)} aria-label={`say ${x.t}`}>
+              <ruby><Chars text={x.t} open={open} /><rt>{x.p}</rt></ruby></button>
+            : <span className="pnone" /> })()}
+          <span className="wg">{res.w.g}{res.w.lit && <span className="tag">{res.w.lit}</span>}</span>
+        </li>
+      </ul>}
       <div className="grade">
         {!res ? <>
           <button className="next" type="submit">check <span className="key">↵</span></button>

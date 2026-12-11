@@ -789,6 +789,12 @@ main:has(> .graph-wrap) { max-width: none; }
 @media (hover: hover) { .pairs .pw:hover { opacity: .75; } }
 .pairs .wg { display: block; -webkit-line-clamp: unset; }
 .pairs .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; margin-left: 4px; }
+/* the answer of a word in a word question, in the one template either language uses (.pairs.asked, task 33): its
+   room as the word list had it, and the readings shown, an answer always saying how a word is read */
+.word-quiz .pairs.asked { width: min(520px, 100%); margin-top: 6px; }
+/* the word asked stands a little larger, in either language's answer, so both look the same (task 33) */
+.pairs.asked .pw { font-size: 26px; }
+.pairs.asked rt { font-size: 12px; }
 .pairs .tag.same { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
 .pairs .tag.diff { color: var(--kun); background: color-mix(in srgb, var(--kun) 14%, transparent); }
 .pairs .lit { color: var(--muted); }
