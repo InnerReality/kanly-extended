@@ -17,6 +17,13 @@ export function applyKana(on: boolean) {
   try { on ? localStorage.removeItem(KANA) : localStorage.setItem(KANA, '0') } catch {}
 }
 
+/** Whether kana is practised between characters: the round of ten every six characters, and the kana due again
+ * before a character (Learn.tsx). Off, only the kanji and hanzi are asked; the table of kana is still reached from
+ * where it is offered. Read at the learn tab as it is set here (Settings.tsx). */
+const PRACTICE = 'kanly/kana-practice'
+export const loadPractice = (): boolean => { try { return localStorage.getItem(PRACTICE) !== '0' } catch { return true } }
+export const savePractice = (on: boolean) => { try { on ? localStorage.removeItem(PRACTICE) : localStorage.setItem(PRACTICE, '0') } catch {} }
+
 /** Whether the romaji stands under a Japanese reading, wherever one is said: on the card, in a question's options,
  * under a sentence, and in the tooltip of a reading. It is read where it was never set from the kana question asked
  * at the start (Kana.tsx, kanaKnown): said to read hiragana or katakana already, the romaji is off; not said, it is on,

@@ -8,6 +8,7 @@ import { KINDS, ask, asks } from './words'
 import { type Sib } from './siblings'
 import { track } from './track'
 import { LANGS, saveLang, type Lang } from './lang'
+import { loadPractice } from './prefs'
 import { Card, Glyph, KanjiTip, mainReadings } from './Card'
 import { Quiz, type Result } from './Quiz'
 import { Review } from './Review'
@@ -38,11 +39,14 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
   /** The level picked on the first screen. */
   const begin = (l: typeof LEVELS[number]) => { track('start', { mu: l.mu, level: l.label.split(', ')[0], in: 'learn' }); done(startAt(store, l)) }
 
-  if (!kana) return <Kana gate onDone={() => setKana(true)} />
+  // kana practised between characters, as set in settings (prefs.ts, loadPractice): off, the table of kana is only
+  // where it is reached from, and the stream asks kanji and hanzi alone
+  const drills = loadPractice()
+  if (drills && !kana) return <Kana gate onDone={() => setKana(true)} />
   // kana not all known yet: ten of them every six characters, the weaker script first; "later" puts it off
-  if (learning && since >= 6 && store.start) return <div className="learn"><p className="sub kana-round">10 kana between characters, until the table is green · <button className="link" onClick={() => setSince(0)}>later</button></p><Drill key={'round' + store.log.length} scripts={roundScripts()} size={10} round done={() => setSince(0)} /></div>
+  if (drills && learning && since >= 6 && store.start) return <div className="learn"><p className="sub kana-round">10 kana between characters, until the table is green · <button className="link" onClick={() => setSince(0)}>later</button></p><Drill key={'round' + store.log.length} scripts={roundScripts()} size={10} round done={() => setSince(0)} /></div>
   // kana due again: once eight or more are, a short round of them comes before the next character
-  if (kanaReview >= 8 && kanaRound !== cur?.el) return <div className="learn"><p className="sub kana-round">{Math.min(kanaReview, 20)} kana to review first</p><Drill scripts={['hira', 'kata']} list={kanaDue().sort(() => Math.random() - 0.5)} done={() => setKanaRound(cur?.el ?? '')} /></div>
+  if (drills && kanaReview >= 8 && kanaRound !== cur?.el) return <div className="learn"><p className="sub kana-round">{Math.min(kanaReview, 20)} kana to review first</p><Drill scripts={['hira', 'kata']} list={kanaDue().sort(() => Math.random() - 0.5)} done={() => setKanaRound(cur?.el ?? '')} /></div>
   if (!store.start && !Object.keys(store.cards).length) return <Start begin={(l, zh) => { track('start', { mu: l.mu, level: l.label.split(', ')[0], zh, in: 'learn' }); done({ ...startAt(store, l), zh }) }} />
   const then = left.filter(el => el !== cur?.el).slice(0, 8)
   return (

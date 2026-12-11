@@ -3,7 +3,7 @@ import { events, setEvents, track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, LEVELS, T, interval, known, startAt } from './levels'
-import { applyKana, loadKana, loadPace, loadRomaji, savePace, saveRomaji } from './prefs'
+import { applyKana, loadKana, loadPace, loadPractice, loadRomaji, savePace, savePractice, saveRomaji } from './prefs'
 import { LANGS, lang, saveLang, type Lang } from './lang'
 import { explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
@@ -69,6 +69,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
   const [pace, setPace] = useState(loadPace)
   const [kana, setKana] = useState(loadKana)
   const [rom, setRom] = useState(loadRomaji)
+  const [practice, setPractice] = useState(loadPractice)
   const [l, setL] = useState<Lang>(() => lang())
   /** Another starting level, off the list or a number of one's own: logged when it is another than the one set. */
   const begin = (l: { mu: number; T: number; label?: string }) => {
@@ -101,6 +102,13 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
       <span className="c">
         <Switch on={kana} label="the reading above each word of a card" flip={on => { setKana(on); applyKana(on); track('kana', { on }) }} />
         <span className="said">{kana ? 'shown above each word' : 'hidden until the word is hovered or tapped'}</span>
+      </span>
+      {/* the kana practised between characters: off, the learn tab asks only kanji and hanzi, and the table of kana
+          is still where it is offered (Learn.tsx) */}
+      <span className="l">Kana practice</span>
+      <span className="c">
+        <Switch on={practice} label="kana practised between characters" flip={on => { setPractice(on); savePractice(on); track('practice', { on }) }} />
+        <span className="said">{practice ? 'a round of ten between characters, and due kana before a character' : 'skipped: only the kanji and hanzi are asked'}</span>
       </span>
       <span className="l">Romaji</span>
       <span className="c">
