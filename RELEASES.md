@@ -6,6 +6,29 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.11
+
+Version 0.2.11 — the Chinese level can be set again, the tasks 31, 32 and 33 done, and the probe's band widened.
+
+- The Chinese level is set again in settings, beside the Japanese one: the level dialog offers the HSK buttons with the
+  count of characters each meets, and the level row reads "about 630 kanji by meaning, 0 by reading, ± 400 on 0 answers,
+  HSK 2" after choosing HSK 2.
+- Every kanji of a Mandarin word opens its own card (task 32): each character of the word, and of its Japanese
+  counterpart, is a button where the character has a card and plain where it has none.
+- The Japanese word's answer uses the template the Mandarin word's answer uses (task 33): the same header row, the same
+  ruby on the word, the Chinese word beside it, the gloss with a literal tagged.
+- The progress is said once (task 31): the settings' progress row and the progress tab held the same figures, so the
+  settings now only link, and the counts and the reset stand on the progress tab with the two charts moved into it from
+  the about tab. Export, import and history are the data tab of their own, listed in the drawer.
+- The about tab's writeup is rewritten for this fork: the jōyō kanji with the HSK 3.0 and TBCL characters taught
+  together, kana or pinyin asked in the quiz, words and sentences in review, and a footer saying where the progress
+  lives and crediting Kanly and this fork's source.
+- The probe's band is widened a quarter when it holds nothing to ask, and no further: past a quarter the band would
+  reach into another level's characters too much, so an empty neighbourhood yields no probe.
+- The next button's row keeps 10 px above the card (task 21). Measured with puppeteer at six phone sizes, the only
+  contact was that row against the card's rank and share; the readings were already 24 px above the strokes button.
+  Screenshots are not possible in this harness, so this is measured geometry, not a look at the screen.
+
 ## 0.2.10
 
 The Chinese prior is fitted from every answer, whichever script it was asked in: a Chinese native who has set the practice language to Japanese only still stands at an HSK level, and no probe is drawn in the script they turned off, so the Japanese practice is the second-hand evidence that moves the Chinese edge.
