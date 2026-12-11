@@ -602,6 +602,9 @@ svg.drawn .ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-l
   color: var(--muted); white-space: nowrap; opacity: 0; transition: opacity .12s; pointer-events: none; }
 .rd:focus-visible .romaji { opacity: 1; } @media (hover: hover) { .rd:hover .romaji { opacity: 1; } }
 .rd .romaji.said { animation: said 3s both; }
+/* where the romaji shows it stands below a reading, out of the flow: a row of readings that wraps to a second line
+   would have the romaji of the first lie on the second (task 25), so the lines stand the height of the romaji apart */
+.readings.rom .row { row-gap: 14px; }
 @keyframes said { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* graph: parts on the left, what they build to the right, every arrow pointing right; pan by dragging, zoom by wheel */

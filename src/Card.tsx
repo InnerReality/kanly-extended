@@ -106,7 +106,7 @@ export function Readings({ ch, hover, setHover, className, first, last }: { ch: 
   const isOn = (r: string) => /^[ァ-ヶー]+$/.test(r)
   const say = (r: string) => isOn(r) ? hira(r) : r.replace('.', '')  // the voice says ほう right but ホウ as "horu"
   return (
-    <div className={'readings' + (className ? ' ' + className : '')}>
+    <div className={'readings' + (className ? ' ' + className : '') + (rom ? ' rom' : '')}>
       <div className="row">{first}</div>
       <div className="row">{lang() === 'zh' ? null : jpReadings(ch).map(({ r, share }) => (
         <button key={r} className={'rd' + (k.written && share < RARE ? ' rare' : '') + (r === k.alone?.reading ? ' alone' : '') + (hover && hover !== r ? ' dim' : '')}
