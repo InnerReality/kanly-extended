@@ -2,7 +2,7 @@
   "name": "assimil-kanly",
   "private": true,
   "license": "MIT",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "type": "module",
   "scripts": {
     "data": "uv run scripts/build_data.py",
