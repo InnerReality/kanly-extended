@@ -7,6 +7,20 @@ import { answer, meet, S1, type Answer, type Fit, type Store } from './srs'
 /** The band a probe is drawn from: kanji of the level picked on the first screen, within this many kanji of
  * difficulty of it. Whether the learner stands there is what the probe tests. */
 export const BAND = 200
+/** The band widened while the band itself holds nothing to ask — every kanji of it asked lately, or none of it at
+ * all. A quarter wider is the most, so the reach into the levels beside the picked one stays a little: a quarter of
+ * the band is the overlap accepted, and no more of it. */
+export const WIDE = BAND * 1.25
+
+/** The kanji within the band around a centre, and — while that band holds nothing to ask — the wider one. Widening
+ * is tried once, at a quarter more; past it the band would reach into another level's kanji by too much. */
+function within<T>(centre: number, of: (el: T) => number, pool: T[], free: (el: T) => boolean): T[] {
+  for (const w of [BAND, WIDE]) {
+    const inside = pool.filter(el => free(el) && Math.abs(of(el) - centre) <= w)
+    if (inside.length) return inside
+  }
+  return []
+}
 /** A sample may be asked again only once it has decayed by forgetfulness — three times the repetition window a kanji
  * would have (S1 = 3 days from its first review) — so the same kanji is not probed twice running. */
 export const DECAY = 3 * S1
@@ -43,15 +57,15 @@ export const probeDue = (s: Store) => draw(s.seed ?? 0, answers(s)) < 1 / gap(s)
 export function probeZh(s: Store, now: number): string | undefined {
   if (lang() === 'jp') return undefined
   const seed = s.seed ?? 0
-  const edge = zhEdge(s)
-  const band = Object.keys(HANZI).filter(ch => !sampled(s, ch, now) && Math.abs(zRankOf(ch) - edge) <= BAND)
-  return band.length ? band[Math.floor(draw(seed, answers(s), band.length) * band.length)] : undefined
+  const inside = within(zhEdge(s), zRankOf, Object.keys(HANZI), ch => !sampled(s, ch, now))
+  return inside.length ? inside[Math.floor(draw(seed, answers(s), inside.length) * inside.length)] : undefined
 }
 
 /** The kanji to test the prior with, and whether it is one already learned: a kanji of the level picked, not asked
- * lately. Those without a card come first — they are the level's own next items; when none are left, a learned kanji
- * stands in, and then its own memory governs when it comes back, as in the SRS. The two priors are tested
- * alternately: an odd sample tests the Chinese one, an even one the Japanese (zh). */
+ * lately, within the band (widened a quarter while the band holds nothing to ask). Those without a card come first —
+ * they are the level's own next items; when none are left, a learned kanji stands in, and then its own memory governs
+ * when it comes back, as in the SRS. The two priors are tested alternately: an odd sample tests the Chinese one, an
+ * even one the Japanese (zh). */
 export function probe(s: Store, now: number): { el: string; learned: boolean; zh: boolean } | undefined {
   const start = s.start
   if (!start) return undefined
@@ -59,8 +73,8 @@ export function probe(s: Store, now: number): { el: string; learned: boolean; zh
   const zh = Object.keys(s.samples ?? {}).length % 2 === 1 ? probeZh(s, now) : undefined
   if (zh) return { el: zh, learned: !!s.cards[zh], zh: true }
   if (lang() === 'zh') return undefined  // Japanese is not asked about, so nothing here tests the Japanese prior
-  const band = Object.keys(KANJI).filter(ch => hasJp(ch) && !sampled(s, ch, now) && Math.abs(levelOf(ch) - start.mu) <= BAND)
-  const fresh = band.filter(ch => !s.cards[ch]), learned = band.filter(ch => !!s.cards[ch])
+  const inside = within(start.mu, levelOf, Object.keys(KANJI), ch => hasJp(ch) && !sampled(s, ch, now))
+  const fresh = inside.filter(ch => !s.cards[ch]), learned = inside.filter(ch => !!s.cards[ch])
   const pool = fresh.length ? fresh : learned
   return pool.length ? { el: pool[Math.floor(draw(seed, answers(s), pool.length) * pool.length)], learned: !fresh.length, zh: false } : undefined
 }
@@ -68,7 +82,7 @@ export function probe(s: Store, now: number): { el: string; learned: boolean; zh
 /** Whether the estimate still stands at the level picked, so the prior is right and a probe's kanji is the level's own
  * next one to be learned. Once the estimate has moved away, the answer is only a sample: no card, and the kanji comes
  * back as a probe once it has decayed. The stream does not read the samples, so the kanji may still come round as a
- * new item on its own merits — a gate for it is an open question, not settled here. */
+ * new item on its own merits; gating it is left as it is for now. */
 export const confirms = (s: Store) => { const start = s.start; return !!start && Math.abs((s.mu ?? start.mu) - start.mu) <= PRIOR / 2 }
 
 /** A Chinese probe's answer: appended to the answers as the meaning alone, and both edges fitted to them — the

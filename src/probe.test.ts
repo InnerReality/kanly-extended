@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KANJI, hasJp } from './data'
 import { LEVELS, levelOf, mu, startAt, update, zhEdge } from './levels'
 import { zRankOf } from './hanzi'
-import { BAND, DECAY, EVERY_MAX, EVERY_MIN, confirms, gap, graded, probe, probeDue, probeZh, sampled, surprise, withSample } from './probe'
+import { BAND, DECAY, EVERY_MAX, EVERY_MIN, WIDE, confirms, gap, graded, probe, probeDue, probeZh, sampled, surprise, withSample } from './probe'
 import { empty } from './srs'
 
 const n5 = LEVELS.find(l => l.label.startsWith('JLPT N5'))!
@@ -19,6 +19,17 @@ describe('the probe', () => {
     const q = probe(all, 1)!
     expect(q.learned).toBe(true)
     expect(all.cards[q.el]).toBeDefined()
+  })
+  it('the band is widened a quarter while it holds nothing to ask, and no further', () => {
+    const s = at(n5.mu)
+    // every kanji of the band asked lately: the band itself holds nothing, so the wider one is tried
+    const held = Object.keys(KANJI).filter(ch => Math.abs(levelOf(ch) - s.start!.mu) <= BAND)
+      .reduce((st, ch) => withSample(st, ch, 1), s)
+    const p = probe(held, 1)
+    if (p) expect(Math.abs(levelOf(p.el) - s.start!.mu)).toBeLessThanOrEqual(WIDE)
+    // and a level whose neighbourhood is empty at both widths is left without a probe, rather than reached into
+    const far = at(5000)
+    expect(probe(far, 1)).toBeUndefined()
   })
   it('the same kanji is not asked again until the sample has decayed', () => {
     const { el } = probe(at(n5.mu), 1)!, held = withSample(at(n5.mu), el, 1)
