@@ -79,15 +79,22 @@ export function MiddleChinese({ el }: { el: string }) {
     <span className="kana">{x.b}<span className="romaji">{x.f}</span></span></button>)}</>
 }
 
-/** The Mandarin reading, first in the row of readings: one of them, the first (麼 má), the others in its title — four
- * boxes each labelled "Mandarin" overlapped one another. A mouse resting on it says it, as a Japanese reading does. */
+/** The Mandarin readings, first in the row of readings: each of them, the first labelled "Mandarin" — four boxes
+ * each labelled the same overlapped one another, so the rest stand as pinyin only, each saying which reading it is
+ * under its tooltip. 行 háng, héng, xíng: the reading a word of the learner's uses is among them, not hidden in a
+ * title. A mouse resting on one says the character, as a Japanese reading does. */
 export function Mandarin({ el }: { el: string }) {
   const h = HANZI[el]
   if (!h?.py.length) return null
   const [p, ...rest] = h.py
-  return <button className="rd mand" onClick={() => speakZh(h.t)} title={rest.length ? 'also ' + rest.join(', ') : undefined}
-    onPointerEnter={e => { if (hovers(e)) hoverSayZh(h.t) }} onPointerLeave={e => { if (hovers(e)) hoverSayZh(null) }}>
-    <span className="kana">{p}<span className="romaji">Mandarin</span></span></button>
+  const say = () => speakZh(h.t)
+  const hover = { onPointerEnter: (e: React.PointerEvent) => { if (hovers(e)) hoverSayZh(h.t) }, onPointerLeave: (e: React.PointerEvent) => { if (hovers(e)) hoverSayZh(null) } }
+  return <>
+    <button className="rd mand" onClick={say} title={rest.length ? 'also ' + rest.join(', ') : undefined} {...hover}>
+      <span className="kana">{p}<span className="romaji">Mandarin</span></span></button>
+    {rest.map(r => <button key={r} className="rd mand alt" onClick={say} title={'Mandarin · ' + r} {...hover}>
+      <span className="kana">{r}</span></button>)}
+  </>
 }
 
 /** Words with this character, Chinese and Japanese side by side as equals: a pair when the two languages share the word, else one side. */
