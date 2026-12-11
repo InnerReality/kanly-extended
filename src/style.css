@@ -440,7 +440,9 @@ main > .card, .learn > .card, .learn > .revealed { margin-block: auto; width: 10
 .learn .actions { margin: 28px auto 8px; }
 /* the next button: the first row above the card, at its right — the one place it is in, on a new kanji and on a card
    asked again, on a phone and on a desktop */
-.learn > .actions.top { max-width: 1040px; width: 100%; margin: 16px auto 0; justify-content: flex-end; }
+/* the next button's row keeps clear of what the card starts with: the card's rank and share stood touching it on a
+   phone (task 21, measured at six phone sizes with puppeteer) */
+.learn > .actions.top { max-width: 1040px; width: 100%; margin: 16px auto 10px; justify-content: flex-end; }
 /* the learn screen is the window exactly, whatever the header's height and with a phone's toolbars counted (dvh):
    its last row is at the window's bottom edge */
 .app:has(.learn) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
