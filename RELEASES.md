@@ -6,6 +6,16 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.10
+
+The Chinese prior is fitted from every answer, whichever script it was asked in: a Chinese native who has set the practice language to Japanese only still stands at an HSK level, and no probe is drawn in the script they turned off, so the Japanese practice is the second-hand evidence that moves the Chinese edge.
+
+- `src/levels.ts`: `pZh`, `pMean`, `pOf`, `fresh`, `fitAll` and `spread` no longer gate on `s.zh`. `fitAll` always fits `zm` from the answers, and `zStart` puts "none yet" four blurs below the front of the Chinese order, so nothing is assumed known in Chinese and the frontier is moved up by the answers from there. `pMean` takes the Chinese edge as a number, since both frontiers always stand.
+- `src/probe.ts`: no Chinese probe is drawn where Mandarin is not asked (`lang() === 'jp'`), and no Japanese probe where Japanese is not asked — the question would be asked in the script the learner turned off. The Chinese edge is still fitted from the answers in the other script.
+- `src/Learn.tsx`: the first screen shows both level columns whatever script is chosen, so a Chinese native can state an HSK level while practising Japanese only.
+- `src/lang.ts`: the doc now says what the setting governs (what is asked and shown) and what it does not (what is known).
+- Tests: 86 pass, 1 skipped. The four assertions that read "no Chinese level ⇒ nothing known in Chinese" now say the frontier stands below the order, and two new tests check that answers move the Chinese edge whatever script they came in, and that a probe is drawn only in the script asked.
+
 ## 0.2.9
 
 One fix found while checking the last four: a word that stands twice in a character's words is shown once.
