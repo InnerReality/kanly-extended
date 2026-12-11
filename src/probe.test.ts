@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI, hasJp } from './data'
-import { LEVELS, levelOf, mu, startAt, update, zLevelOf } from './levels'
+import { LEVELS, levelOf, mu, startAt, update, zhEdge } from './levels'
+import { zRankOf } from './hanzi'
 import { BAND, DECAY, EVERY_MAX, EVERY_MIN, confirms, gap, graded, probe, probeDue, sampled, surprise, withSample } from './probe'
 import { empty } from './srs'
 
@@ -61,7 +62,7 @@ describe('the probe', () => {
     const one = withSample(zh, first.el, 1)
     const second = probe(one, 1 + DECAY)!                          // one sample: odd, so the Chinese prior
     expect(second.zh).toBe(true)
-    expect(Math.abs(zLevelOf(second.el) - 2)).toBeLessThanOrEqual(1)
+    expect(Math.abs(zRankOf(second.el) - zhEdge(zh))).toBeLessThanOrEqual(BAND)
     const g = graded(one, second.el, 1 + DECAY, false, false, {}, true)
     expect(Object.keys(g.cards).length).toBe(0)                    // no card: the probe tests the prior, it does not teach
     expect(g.zm).toBeDefined()                                     // and the Chinese edge moved

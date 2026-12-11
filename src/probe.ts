@@ -1,6 +1,6 @@
 import { KANJI, hasJp } from './data'
-import { HANZI } from './hanzi'
-import { draw, fitAll, levelOf, mu, pOf, PRIOR, zLevelOf, zhEdge } from './levels'
+import { HANZI, zRankOf } from './hanzi'
+import { draw, fitAll, levelOf, mu, pOf, PRIOR, zhEdge } from './levels'
 import { answer, meet, S1, type Answer, type Fit, type Store } from './srs'
 
 /** The band a probe is drawn from: kanji of the level picked on the first screen, within this many kanji of
@@ -35,12 +35,14 @@ const answers = (s: Store) => s.log.length + Object.keys(s.samples ?? {}).length
  * differs between visits while a session's answers stay put. */
 export const probeDue = (s: Store) => draw(s.seed ?? 0, answers(s)) < 1 / gap(s)
 
-/** The characters a Chinese probe is drawn from: those of the level picked and the one above it, not asked lately.
- * Which of the two priors a probe tests is what the learner stands at, and the answer says. */
+/** The characters a Chinese probe is drawn from: those around the frontier of Chinese knowledge, within this many
+ * characters of the order, not asked lately. Which of the two priors a probe tests is what the learner stands at,
+ * and the answer says. */
 export function probeZh(s: Store, now: number): string | undefined {
   if (!s.zh) return undefined
   const seed = s.seed ?? 0
-  const band = Object.keys(HANZI).filter(ch => !sampled(s, ch, now) && Math.abs(zLevelOf(ch) - zhEdge(s)) <= 1)
+  const edge = zhEdge(s)
+  const band = Object.keys(HANZI).filter(ch => !sampled(s, ch, now) && Math.abs(zRankOf(ch) - edge) <= BAND)
   return band.length ? band[Math.floor(draw(seed, answers(s), band.length) * band.length)] : undefined
 }
 

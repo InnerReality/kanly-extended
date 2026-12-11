@@ -1,5 +1,5 @@
 import { COMP, D, KANJI, ORDER, POS, extraStrokes, type Tree } from './data'
-import { HANZI } from './hanzi'
+import { HANZI, ZORD, zRankOf } from './hanzi'
 import { inScript, lang } from './lang'
 import { confusions, type Sib } from './siblings'
 import { B, held, missedFor, recall, status, statusZh, type Answer, type Aspect, type Status, type Store } from './srs'
@@ -71,10 +71,11 @@ known is not one Fermi sea but the two joined:
 
   p(known) = 1 − (1 − p_jp)(1 − p_cn)
 
-with p_jp the Japanese edge above, in the difficulty order, and p_cn the Chinese one in the Chinese order (the
-characters by how often they are written, ZBY below), its frontier at the HSK level picked. An answer is attributed
-to the language it came from: one about a kanji the Chinese level covers says little about the Japanese edge, and
-the estimates are not inflated by what the other language already gives (posterior, w below).
+with p_jp the Japanese edge above, in the difficulty order, and p_cn the Chinese one in the Chinese order — the
+characters by how often they are written in Chinese (zhfreq.json, ZBY below) — its frontier at the number of
+characters the HSK level picked has met. An answer is attributed to the language it came from: one about a kanji the
+Chinese frontier covers says little about the Japanese edge, and the estimates are not inflated by what the other
+language already gives (posterior, w below).
 */
 export const T = 260
 export const ALPHA = 0  // how much strokes count as effort: 0 = by frequency alone (parts still come first), 1 = per stroke
@@ -181,23 +182,28 @@ const walk = (t: Tree, out: Set<string>) => { out.add(t.el); t.kids.forEach(k =>
 export const mu = (s: Store, of?: Aspect) => (of && s.mus ? s.mus[of] : s.mu) ?? BEGINNER
 export const temp = (s: Store) => s.T ?? T
 export const lam = (s: Store) => s.lam ?? LAMBDA
-/* The Chinese order: the characters by the list they are on — the HSK level, the order a Chinese learner meets them
-in. It is not the frequency order: the lists are not a prefix of it (of the 943 most used characters, 264 are on a
-level above 3), so a count of the most used ones would credit a learner with characters they never studied. A
-character outside the lists (hsk 0, the rare ones) stands beyond HSK 9. */
-export const zLevelOf = (el: string) => HANZI[el]?.hsk || 8
-/** How wide the Chinese frontier is taken to be, in HSK levels: half known at the frontier, nearly so a half level
- * above it, hardly one and a half above. */
-export const WZ = 0.75
-/** The Chinese edge: where the frontier of Chinese knowledge stands, in HSK levels — the level picked on the first
- * screen, moved by the answers and the probes that test it (probe.ts, zFit). */
-export const zhEdge = (s: Store) => s.zm ?? s.zh ?? 0
-/** The chance a Mandarin reading was known before: the Chinese frontier over the levels, blurred by WZ. A curve,
- * where it was a step (0.9 within the level, 0.3 one above): a level's edge is not a line drawn between two levels,
- * and the characters a half level above are met in the words of the level below. */
+/* The Chinese order: the characters by how often they are written in Chinese (hanzi.ts, ZORD, data/zhfreq.json), so
+the frontier is a position in that order and the density of states is flat along it, as on the Japanese side. The HSK
+level picked on the first screen says how many characters the learner has met: HSK 3 has 943 of them, so the frontier
+stands at the 943rd most used character. A character the dictionary does not know stands past the end of the order. */
+// how many characters stand at or below the frontier for each level picked: the level's own list, counted among the
+// characters that have a Chinese frequency
+const ZCOUNT = new Map(Array.from({ length: 10 }, (_, n) => [n, ZORD.filter(c => (HANZI[c]?.hsk || 8) <= n).length]))
+/** How many characters stand at or below the frontier for the level picked: the level's own list counted among the
+ * characters that have a Chinese frequency. */
+export const zStart = (level?: number) => ZCOUNT.get(level ?? 0) ?? ZORD.length
+/** How wide the Chinese frontier is taken to be, in characters of the Chinese order: half known at the frontier,
+ * hardly known WZ above it. */
+export const WZ = 250
+/** The Chinese edge: where the frontier of Chinese knowledge stands, as a rank in the Chinese order — the level
+ * picked on the first screen (zStart), moved by the answers and the probes that test it (probe.ts, zFit). */
+export const zhEdge = (s: Store) => s.zm ?? zStart(s.zh)
+/** The chance a Mandarin reading was known before: the Chinese frontier over the order, blurred by WZ. A curve, where
+ * it was a step (0.9 within the level, 0.3 one above): a frontier is not a line drawn between two levels, and the
+ * characters just above it are met in the words of the level below. */
 export const pZh = (s: Store, el: string) => s.zh ? pCn(el, zhEdge(s)) : 0
-/** The chance the character is known in Chinese, at the Chinese edge: the frontier over the levels, blurred. */
-const pCn = (el: string, cn: number) => Phi((cn - zLevelOf(el) + 0.5) / WZ)
+/** The chance the character is known in Chinese, at the Chinese edge: the frontier over the order, blurred. */
+const pCn = (el: string, cn: number) => Phi((cn - zRankOf(el) + 0.5) / WZ)
 /** The chance the meaning is known: the Japanese edge, joined with the Chinese one. Either frontier covers it, so
  * they are joined and not taken as the higher: 1 − (1 − p_jp)(1 − p_cn). */
 export const pMean = (el: string, mu: number, t: number, lam: number, cn?: number) => {
@@ -433,17 +439,18 @@ export const startAt = (s: Store, l: { mu: number; T: number }): Store => {
   return { ...s, start: st, ...fitAll({ ...s, start: st }, s.answers) }
 }
 
-/** The Chinese edge fitted to the answers, over the levels: a grid, a prior at the level picked (give or take
- * ZPRIOR levels), and each answer's likelihood weighted by how much the Japanese prior does not explain it, so a
- * kanji known in Japanese is not credited twice for what the other language already knows. */
-export const ZPRIOR = 1.5
-export const ZC = Array.from({ length: 41 }, (_, i) => i * 0.25)  // 0 … 10 levels
+/** The Chinese edge fitted to the answers: a grid over the ranks of the Chinese order, a prior at the level picked
+ * (give or take ZPRIOR characters of the order), and each answer's likelihood as the joint chance the meaning was
+ * known — in Chinese or in Japanese — so an answer that contradicts what the Japanese estimate says moves the
+ * frontier as much as one that agrees, and neither language is credited twice for the same character. */
+export const ZPRIOR = 400
+export const ZC = Array.from({ length: Math.ceil(ZORD.length / 20) + 1 }, (_, i) => i * 20)  // ranks, in steps of 20
 export function zFit(zh: number, answers: Answer[], jpm: number): number {
-  const es = answers.map(([ch]) => zLevelOf(ch)), w = answers.map(([ch]) => 1 - pKnown(ch, jpm, T, LAMBDA))
-  const lo = ZC.map(x => -(((x - zh) / ZPRIOR) ** 2) / 2)
-  answers.forEach(([, a], q) => ZC.forEach((x, i) => {
-    const right = pCn(answers[q][0], x) * (1 - SLIP / 2 - Math.sqrt(GUESS)) + Math.sqrt(GUESS)
-    lo[i] += w[q] * Math.log(a ? right : 1 - right)
+  const at = zStart(zh)
+  const lo = ZC.map(x => -(((x - at) / ZPRIOR) ** 2) / 2)
+  answers.forEach(([ch, a], q) => ZC.forEach((x, i) => {
+    const right = pMean(ch, jpm, T, LAMBDA, x) * (1 - SLIP / 2 - Math.sqrt(GUESS)) + Math.sqrt(GUESS)
+    lo[i] += Math.log(a ? right : 1 - right)
   }))
   const z = Math.max(...lo)
   let sum = 0, m = 0
@@ -451,9 +458,10 @@ export function zFit(zh: number, answers: Answer[], jpm: number): number {
   return m / sum
 }
 
-/** Both edges fitted to the answers: the Japanese one over its grid, the Chinese one over the levels. Each is
- * weighted by how much the other's prior does not explain the answers, so neither is credited twice for what the
- * other language already knows, and the two priors are fitted against each other's starting estimate, not iterated. */
+/** Both edges fitted to the answers: the Japanese one over its grid, the Chinese one over the ranks of the Chinese
+ * order. Each is weighted by how much the other's prior does not explain the answers, so neither is credited twice
+ * for what the other language already knows, and the two priors are fitted against each other's starting estimate,
+ * not iterated. */
 export function fitAll(s: Store, answers: Answer[]): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'sd' | 'zm'> {
   const jp = posterior(start(s), answers, s.zh ? zhEdge(s) : undefined)
   return { ...jp, ...(s.zh ? { zm: zFit(s.zh, answers, jp.mus.m) } : {}) }

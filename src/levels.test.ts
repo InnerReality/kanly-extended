@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI } from './data'
-import { BEGINNER, EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, start, startAt, update, upcoming, zFit, zhEdge, pZh } from './levels'
+import { zRankOf } from './hanzi'
+import { BEGINNER, EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, start, startAt, update, upcoming, zFit, zStart, zhEdge, pZh } from './levels'
 import { confusions } from './siblings'
 import { knewIt, learn, meet, newSeed, type Answer, type Store } from './srs'
 
@@ -266,17 +267,20 @@ it('the level is an interval that narrows as answers come in, and the queue aims
 
 describe('two priors', () => {
   const blank: Store = { cards: {}, log: [] }
-  it('a Chinese level covers its own characters, blurring over the one above and below', () => {
+  it('the Chinese frontier stands in the Chinese order, at the characters the level has met', () => {
     const s = { ...blank, zh: 2 }
-    console.log('HSK 2', ['人', '顔', '始', '政', '織'].map(c => `${c} ${pZh(s, c).toFixed(2)}`).join(' '))
-    expect(pZh(s, '人')).toBeGreaterThan(0.9)            // HSK 1, a level below the one picked
-    expect(pZh(s, '顔')).toBeGreaterThan(0.7)            // HSK 2, the level picked
-    expect(pZh(s, '始')).toBeLessThan(0.3)               // HSK 3, a level above
-    expect(pZh(s, '政')).toBeLessThan(0.1)               // HSK 4
+    console.log('HSK 2', ['人', '時', '政', '顔', '織', '駅'].map(c => `${c} ${pZh(s, c).toFixed(2)}`).join(' '))
+    expect(pZh(s, '人')).toBeGreaterThan(0.9)            // the fifth most used character
+    expect(pZh(s, '時')).toBeGreaterThan(0.9)            // the twenty-sixth
+    expect(pZh(s, '政')).toBeGreaterThan(0.9)            // the seventy-eighth: on HSK 4, but written often
+    expect(pZh(s, '顔')).toBeLessThan(0.1)               // the 1461st: beyond a frontier at the 627 HSK 2 has met
+    expect(pZh(s, '駅')).toBeLessThan(0.01)              // the 3113rd
     expect(pZh(blank, '人')).toBe(0)                     // no Chinese level: nothing is known in Mandarin
-    // the edge is not the list's rank count but the level itself: it moves with the level picked, not with how many
-    // characters a level has
-    expect(zhEdge(s)).toBe(2)
+    // the frontier is a position in the order, not a level: the number of characters the level has met
+    expect(zhEdge(s)).toBe(zStart(2))
+    expect(zStart(1)).toBeLessThan(zStart(2))
+    expect(zStart(7)).toBeGreaterThan(zStart(3))
+    expect(zhEdge(s)).toBeLessThanOrEqual(zRankOf('駅') + 1)
   })
   it('the meaning is known in either language, and the two are joined, not taken as the higher', () => {
     const n4 = { ...startAt(blank, { mu: 245, T: 189 }), zh: 2 }
@@ -306,27 +310,33 @@ describe('two priors', () => {
     const rare = posterior(start(s), [['人', 1, 1], ['駅', 0, 0]], zhEdge(s))
     expect(rare.mu!).toBeLessThan(joined.mu!)
   })
-  it('the Chinese edge is fitted to the answers, weighted by what the Japanese prior does not explain', () => {
+  it('the Chinese edge is fitted to the answers, over the ranks of the Chinese order', () => {
     const n4 = { ...startAt(blank, { mu: 245, T: 189 }), zh: 2 }
-    const answers = [['人', 1, 1], ['始', 1, 1], ['政', 1, 1]] as Answer[]
-    console.log('zFit', zFit(2, answers, n4.mu!).toFixed(2), 'from', zhEdge(n4))
-    expect(zFit(2, answers, n4.mu!)).toBeGreaterThan(2)          // the level above confirmed
-    expect(zFit(2, answers, n4.mu!)).toBeLessThan(4)
-    // answers that say the characters are not known pull the edge back down
-    const down = [['人', 0, 0], ['顔', 0, 0], ['始', 0, 0]] as Answer[]
-    expect(zFit(2, down, n4.mu!)).toBeLessThan(2)
-    // the edge is within the levels, not beyond them
-    expect(zFit(2, answers, n4.mu!)).toBeLessThanOrEqual(10)
+    const answers = [['人', 1, 1], ['顔', 1, 1], ['駅', 1, 1]] as Answer[]
+    console.log('zFit', Math.round(zFit(2, answers, n4.mu!)), 'from', Math.round(zhEdge(n4)))
+    expect(zFit(2, answers, n4.mu!)).toBeGreaterThan(zStart(2))            // the frontier rises
+    expect(zFit(2, answers, n4.mu!)).toBeLessThanOrEqual(zStart(7))
+    // answers that say the characters are not known pull the frontier back down
+    const down = [['人', 0, 0], ['顔', 0, 0], ['駅', 0, 0]] as Answer[]
+    expect(zFit(2, down, n4.mu!)).toBeLessThan(zStart(2))
+  })
+  it('an answer that contradicts the other prior moves the Chinese frontier', () => {
+    const s0 = { ...startAt(blank, { mu: 245, T: 189 }), zh: 2 }
+    const after = update(s0, '人', false, false)
+    console.log('one wrong on 人', Math.round(zhEdge(s0)), '→', Math.round(after.zm!))
+    // 人 is the fifth most used character and the Japanese prior knows it: missing it says the Chinese frontier
+    // stands lower, not that the kanji is unknown
+    expect(after.zm!).toBeLessThan(zhEdge(s0))
   })
   it('a Chinese-only learner is asked the characters a Japanese beginner does not cover', () => {
     const zhOnly = { ...startAt(blank, { mu: -450, T: 260 }), zh: 4 }
     const then = upcoming(zhOnly, 0, 12)
     console.log('HSK 4 beginner', then.join(''))
-    // 政 and 社 are on the Chinese level and beyond the Japanese one: they are assumed, not asked first
+    // 政 and 社 are written often and stand within the frontier: assumed, not asked first
     expect(standing(zhOnly, '政')).toBe('assumed')
     expect(standing(zhOnly, '社')).toBe('assumed')
-    // one a level above is not assumed: the blur is over a level, not a whole one
-    expect(standing(zhOnly, '織')).toBe('new')
+    // 駅 stands past the frontier at the characters HSK 4 has met, and the Japanese beginner does not cover it
+    expect(standing(zhOnly, '駅')).toBe('new')
     expect(then.slice(0, 6).every(el => pOf(zhOnly, el, 'm') < 0.5)).toBe(true)
   })
 })
