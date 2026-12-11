@@ -36,16 +36,18 @@ function Axes({ yTicks, yTitle, xTitle }: { yTicks: number[]; yTitle: string; xT
 const COVER = Object.values(KANJI).map(k => k.freq).sort((a, b) => b - a).reduce<number[]>((acc, f) => [...acc, acc[acc.length - 1] + f], [0])
 /** How many of the most written kanji it takes to read that share of the kanji in text. */
 const need = (share: number) => COVER.findIndex(v => v >= share)
+/** What each share is called, beside its dot on the coverage chart: the meaning, and each reading by its language. */
+const SAY = { meaning: 'meaning', readingJp: 'Japanese reading', readingZh: 'Mandarin reading' }
 
-/** How much of the kanji in text can be read, by kanji learned; the learner where their own shares put them, once by
- * the meanings known and once by the readings. */
+/** How much of the kanji in text can be read, by kanji learned; the learner where their own shares put them — once by
+ * the meanings known, and once for each reading, the Japanese and the Mandarin. */
 function CoverageChart({ cov }: { cov: Cov }) {
   const [hover, setHover] = useState<number | null>(null)
   const line = COVER.filter((_, i) => i % 4 === 0 || i === N).map((v, j, a) => `${j ? 'L' : 'M'}${x(j === a.length - 1 ? N : j * 4).toFixed(1)},${y(v).toFixed(1)}`).join('')
-  // the higher of the two first; the label of the lower gives way where the two are close
-  const you = (['meaning', 'reading'] as const).filter(a => cov[a] > 0.005).map(a => ({ a, v: cov[a], n: need(cov[a]) })).sort((p, q) => q.v - p.v)
-  const labelY = you.map(u => y(u.v) + (u.n > 1500 ? 16 : 14))
-  if (you.length > 1 && labelY[1] - labelY[0] < 13) labelY[1] = labelY[0] + 13
+  // the highest first, each label below the one above it so three do not sit on one another
+  const you = (['meaning', 'readingJp', 'readingZh'] as const).filter(a => cov[a] > 0.005).map(a => ({ a, v: cov[a], n: need(cov[a]) })).sort((p, q) => q.v - p.v)
+  const labelY: number[] = []
+  you.forEach((u, i) => labelY.push(Math.max(y(u.v) + (u.n > 1500 ? 16 : 14), i ? labelY[i - 1] + 13 : 0)))
   return (
     <figure className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} onMouseMove={e => setHover(at(e))} onMouseLeave={() => setHover(null)} role="img"
@@ -56,7 +58,7 @@ function CoverageChart({ cov }: { cov: Cov }) {
           <g key={u.a}>
             <line className="you-line" x1={x(u.n)} x2={x(u.n)} y1={y(u.v)} y2={H - P.b} />
             <circle className="you-dot" cx={x(u.n)} cy={y(u.v)} r={5} />
-            <text className="dlabel" x={x(u.n) + (u.n > 1500 ? -9 : 9)} y={labelY[i]} textAnchor={u.n > 1500 ? 'end' : 'start'}>{u.a} {Math.round(u.v * 100)}%</text>
+            <text className="dlabel" x={x(u.n) + (u.n > 1500 ? -9 : 9)} y={labelY[i]} textAnchor={u.n > 1500 ? 'end' : 'start'}>{SAY[u.a]} {Math.round(u.v * 100)}%</text>
           </g>
         ))}
         {hover !== null && <g><line className="cross" x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} /><circle className="pt s1" cx={x(hover)} cy={y(COVER[hover])} r={4} /></g>}
@@ -141,7 +143,7 @@ export function About({ store, open }: { store: Store; open: Open }) {
   const fams = useMemo(() => [...D.families].sort((a, b) => b.hits.length - a.hits.length || a.misses.length - b.misses.length).slice(0, TOP), [])
   const hits = D.families.reduce((a, f) => a + f.hits.length, 0)
   const members = D.families.reduce((a, f) => a + f.hits.length + f.misses.length, 0)
-  const read = <p>{Math.max(cov.meaning, cov.reading) > 0.005 && <>Of the kanji in text you know the meaning of {Math.round(cov.meaning * 100)}% and the reading of {Math.round(cov.reading * 100)}%. </>}Half of it is the {need(.5)} most written kanji, 90% the {need(.9)} most written.</p>
+  const read = <p>{Math.max(cov.meaning, cov.readingJp, cov.readingZh) > 0.005 && <>Of the kanji in text you know the meaning of {Math.round(cov.meaning * 100)}%, its Japanese reading of {Math.round(cov.readingJp * 100)}%{(store.zh ? <> and its Mandarin reading of {Math.round(cov.readingZh * 100)}%</> : null)}. </>}Half of it is the {need(.5)} most written kanji, 90% the {need(.9)} most written.</p>
   return (
     <div className="about">
       {/* the example names each thing as its card does: 照 illuminate = 昭 shining + 灬 fire */}

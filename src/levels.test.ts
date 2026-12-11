@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI } from './data'
-import { EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, startAt, update, upcoming } from './levels'
+import { BEGINNER, EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, start, startAt, update, upcoming, zFit, zhEdge, pZh } from './levels'
 import { confusions } from './siblings'
 import { knewIt, learn, meet, newSeed, type Answer, type Store } from './srs'
 
@@ -154,7 +154,7 @@ describe('two edges, of meaning and of reading', () => {
   })
   it('finds the meanings of someone who knows 1200 of them and reads 400', () => {
     let s: Store = startAt({ cards: {}, log: [] }, { mu: 400, T: 200 })
-    expect(reach(s, 0).meaning).toBe(reach(s, 0).reading)  // nothing says yet that one is ahead
+    expect(reach(s, 0).meaning).toBe(reach(s, 0).readingJp)  // nothing says yet that one is ahead
     let x = 7
     const rand = () => (x = (x * 16807) % 2147483647) / 2147483647
     const trace: string[] = []
@@ -171,7 +171,7 @@ describe('two edges, of meaning and of reading', () => {
     // by meaning more is assumed known, and more of text read
     const assumed = (of: 'm' | 'r') => Object.keys(KANJI).filter(c => standing(s, c, of) === 'assumed').length
     expect(assumed('m')).toBeGreaterThan(assumed('r') + 200)
-    expect(reach(s, 0).meaning).toBeGreaterThan(reach(s, 0).reading + 0.05)
+    expect(reach(s, 0).meaning).toBeGreaterThan(reach(s, 0).readingJp + 0.05)
   })
 })
 
@@ -262,4 +262,90 @@ it('the level is an interval that narrows as answers come in, and the queue aims
     expect(newSeed()).toBeGreaterThanOrEqual(0)
     expect(newSeed()).toBeLessThan(2 ** 31)
   })
+})
+
+describe('two priors', () => {
+  const blank: Store = { cards: {}, log: [] }
+  it('a Chinese level covers its own characters, blurring over the one above and below', () => {
+    const s = { ...blank, zh: 2 }
+    console.log('HSK 2', ['人', '顔', '始', '政', '織'].map(c => `${c} ${pZh(s, c).toFixed(2)}`).join(' '))
+    expect(pZh(s, '人')).toBeGreaterThan(0.9)            // HSK 1, a level below the one picked
+    expect(pZh(s, '顔')).toBeGreaterThan(0.7)            // HSK 2, the level picked
+    expect(pZh(s, '始')).toBeLessThan(0.3)               // HSK 3, a level above
+    expect(pZh(s, '政')).toBeLessThan(0.1)               // HSK 4
+    expect(pZh(blank, '人')).toBe(0)                     // no Chinese level: nothing is known in Mandarin
+    // the edge is not the list's rank count but the level itself: it moves with the level picked, not with how many
+    // characters a level has
+    expect(zhEdge(s)).toBe(2)
+  })
+  it('the meaning is known in either language, and the two are joined, not taken as the higher', () => {
+    const n4 = { ...startAt(blank, { mu: 245, T: 189 }), zh: 2 }
+    const jpOnly = { ...n4, zh: 0 }
+    console.log('joined', ['人', '顔', '始', '駅'].map(c => `${c} ${pOf(n4, c, 'm').toFixed(2)} / ${pOf(jpOnly, c, 'm').toFixed(2)}`).join(' '))
+    // 顔 is beyond the Japanese frontier and on the Chinese one: the join lifts it above either alone
+    expect(pOf(n4, '顔', 'm')).toBeGreaterThan(pOf(jpOnly, '顔', 'm'))
+    expect(pOf(n4, '顔', 'm')).toBeGreaterThan(pZh(n4, '顔'))
+    expect(pOf(n4, '人', 'm')).toBeGreaterThan(pKnown('人', n4.mu!))
+    // a reading is not lifted by Chinese knowledge: no Mandarin word gives a Japanese one, so the reading is the
+    // same with and without the Chinese level
+    expect(pOf(n4, '顔', 'r')).toBe(pOf({ ...n4, zh: 0 }, '顔', 'r'))
+    expect(pOf(n4, '顔', 'm')).toBeGreaterThan(pOf({ ...n4, zh: 0 }, '顔', 'm'))
+  })
+  it('answers about kanji a Chinese level covers do not inflate the Japanese edge', () => {
+    const s = { ...startAt(blank, { mu: -450, T: 260 }), zh: 2 }
+    const answers = [['人', 1, 1], ['時', 1, 1], ['学', 1, 1]] as Answer[]
+    const joined = posterior(start(s), answers, zhEdge(s)), without = posterior(start(s), answers)
+    console.log('fit μ with cn', joined.mu.toFixed(0), 'sd', joined.sd.toFixed(0), '| without', without.mu.toFixed(0), 'sd', without.sd.toFixed(0))
+    // the beginner's prior says the edge is far below 人; three right answers on HSK 1 kanji say nothing about it,
+    // since the Chinese level covers them: the edge stays where the prior put it
+    expect(Math.abs(joined.mu! - BEGINNER)).toBeLessThan(60)
+    // unweighted, the same answers say the edge is above 人, and the Japanese edge is inflated by a language it
+    // does not belong to
+    expect(without.mu!).toBeGreaterThan(50)
+    // a kanji neither frontier covers is evidence for the Japanese edge all the same
+    const rare = posterior(start(s), [['人', 1, 1], ['駅', 0, 0]], zhEdge(s))
+    expect(rare.mu!).toBeLessThan(joined.mu!)
+  })
+  it('the Chinese edge is fitted to the answers, weighted by what the Japanese prior does not explain', () => {
+    const n4 = { ...startAt(blank, { mu: 245, T: 189 }), zh: 2 }
+    const answers = [['人', 1, 1], ['始', 1, 1], ['政', 1, 1]] as Answer[]
+    console.log('zFit', zFit(2, answers, n4.mu!).toFixed(2), 'from', zhEdge(n4))
+    expect(zFit(2, answers, n4.mu!)).toBeGreaterThan(2)          // the level above confirmed
+    expect(zFit(2, answers, n4.mu!)).toBeLessThan(4)
+    // answers that say the characters are not known pull the edge back down
+    const down = [['人', 0, 0], ['顔', 0, 0], ['始', 0, 0]] as Answer[]
+    expect(zFit(2, down, n4.mu!)).toBeLessThan(2)
+    // the edge is within the levels, not beyond them
+    expect(zFit(2, answers, n4.mu!)).toBeLessThanOrEqual(10)
+  })
+  it('a Chinese-only learner is asked the characters a Japanese beginner does not cover', () => {
+    const zhOnly = { ...startAt(blank, { mu: -450, T: 260 }), zh: 4 }
+    const then = upcoming(zhOnly, 0, 12)
+    console.log('HSK 4 beginner', then.join(''))
+    // 政 and 社 are on the Chinese level and beyond the Japanese one: they are assumed, not asked first
+    expect(standing(zhOnly, '政')).toBe('assumed')
+    expect(standing(zhOnly, '社')).toBe('assumed')
+    // one a level above is not assumed: the blur is over a level, not a whole one
+    expect(standing(zhOnly, '織')).toBe('new')
+    expect(then.slice(0, 6).every(el => pOf(zhOnly, el, 'm') < 0.5)).toBe(true)
+  })
+})
+
+it('the reading is counted for each language apart: the Japanese by its frontier, the Mandarin by the Chinese one', () => {
+  const blank: Store = { cards: {}, log: [] }
+  const n4 = startAt(blank, { mu: 245, T: 189 })
+  const noZh = reach(n4, 0)
+  expect(noZh.readingZh).toBe(0)                                   // no Chinese level picked: nothing read in Mandarin
+  const zh2 = reach({ ...n4, zh: 2 }, 0)
+  expect(zh2.readingZh).toBeGreaterThan(0)
+  expect(zh2.readingZh).toBeLessThan(zh2.meaning)                   // the Mandarin reading, behind the meaning
+  // the Mandarin share rises with the level picked, and the Japanese one does not move with it
+  const zh5 = reach({ ...n4, zh: 5 }, 0)
+  expect(zh5.readingZh).toBeGreaterThan(zh2.readingZh)
+  expect(zh5.readingJp).toBe(noZh.readingJp)
+  // a card's own memory of the pinyin counts for the Mandarin reading, once it has been asked (Card.z)
+  const card: Store = { cards: { 時: { id: '時', m: { s: 3, t: 0 }, z: { s: 3, t: 0 }, reps: 1, lapses: 0 } }, log: [] }
+  const held = reach(card, 0).readingZh, gone = reach(card, 3 * 86_400_000).readingZh
+  expect(held).toBeGreaterThan(0.5 * (KANJI['時'].freq ?? 0))
+  expect(gone).toBeLessThan(held)
 })

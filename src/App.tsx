@@ -70,11 +70,13 @@ export default function App() {
   const open = (el: string, word?: Word) => { hideTip(); track('open', { el, tab, ...(word && { word: word.w }) }); setPeek(p => p[p.length - 1]?.el === el ? p : [...p, { el, word }]) }
 
   const top = peek[peek.length - 1]
-  const can = reach(store, now), pct = { meaning: Math.round(can.meaning * 100), reading: Math.round(can.reading * 100) }
+  const can = reach(store, now), pct = { meaning: Math.round(can.meaning * 100), jp: Math.round(can.readingJp * 100), zh: Math.round(can.readingZh * 100) }
   /** A figure of the bar said in words, in the app's tooltip: under a mouse, or tapped. The figure carries the spread
-   * of the answers it rests on (reachSd, in levels.ts): wide with two answers, narrow with eighty. */
-  const says = (what: 'meaning' | 'reading', n: number) => {
-    const words = `In a typical text, you know the ${what} of ${n}% of the kanji, ± ${Math.round(reachSd(store) * 100)}% on ${(store.answers ?? []).length} answers`
+   * of the answers it rests on (reachSd, in levels.ts): wide with two answers, narrow with eighty. The reading is
+   * said by its language, since the two priors are fitted apart (levels.ts, pZh). */
+  const SAY = { meaning: 'the meaning', reading: 'its Japanese reading', Mandarin: 'its Mandarin reading' } as const
+  const says = (what: keyof typeof SAY, n: number) => {
+    const words = `In a typical text, you know ${SAY[what]} of ${n}% of the kanji, ± ${Math.round(reachSd(store) * 100)}% on ${(store.answers ?? []).length} answers`
     return {
       onPointerEnter: (e: React.PointerEvent) => { if (hovers(e)) explain(e, 'reach ' + what, words, false) },
       onPointerLeave: (e: React.PointerEvent) => { if (hovers(e)) hideTip() },
@@ -92,11 +94,16 @@ export default function App() {
           {TABS.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
         </nav>
         <div className="end">
-          {/* how much of the kanji in text is known: by meaning (an idea), by reading (a voice); each in words in the app's tooltip, and both for a screen reader */}
+          {/* how much of the kanji in text is known: by meaning (an idea), by reading (a voice) — and the reading of
+              each language apart, the Japanese and the Mandarin, one speaker with the two figures beside it */}
           {(Object.keys(store.cards).length > 0 || mu(store) > BEGINNER) && (
-            <span className="reach" role="img" aria-label={`Of the kanji in text you know the meaning of ${pct.meaning}% and the reading of ${pct.reading}%`}>
+            <span className="reach" role="img" aria-label={`Of the kanji in text you know the meaning of ${pct.meaning}%, its Japanese reading of ${pct.jp}% and its Mandarin reading of ${pct.zh}%`}>
               <span {...says('meaning', pct.meaning)}><svg viewBox="0 0 12 12" width="12" height="12"><path d="M4.3 8.3a3.6 3.6 0 1 1 3.4 0v1.2H4.3zM4.9 11.2h2.2" /></svg>{pct.meaning}%</span>
-              <span {...says('reading', pct.reading)}><svg viewBox="0 0 12 12" width="12" height="12"><path d="M1.5 4.6h1.9l2.8-2.3v7.4L3.4 7.4H1.5zM8.4 4.2a2.6 2.6 0 0 1 0 3.6M10 2.8a4.6 4.6 0 0 1 0 6.4" /></svg>{pct.reading}%</span>
+              <span className="voice">
+                <svg viewBox="0 0 12 12" width="12" height="12"><path d="M1.5 4.6h1.9l2.8-2.3v7.4L3.4 7.4H1.5zM8.4 4.2a2.6 2.6 0 0 1 0 3.6M10 2.8a4.6 4.6 0 0 1 0 6.4" /></svg>
+                <span className="v" {...says('reading', pct.jp)}><span className="lg">日</span>{pct.jp}%</span>
+                <span className="v" {...says('Mandarin', pct.zh)}><span className="lg">中</span>{pct.zh}%</span>
+              </span>
             </span>
           )}
           <button className={'gear' + (tab === 'settings' ? ' on' : '')} onClick={() => setTab('settings')} aria-label="settings">

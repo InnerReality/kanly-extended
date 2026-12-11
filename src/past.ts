@@ -1,6 +1,6 @@
 import { KANJI } from './data'
 import { DAY, KEY, S0, asked, empty, type Answer, type Card, type Mem, type Store } from './srs'
-import { posterior, start } from './levels'
+import { fitAll, start } from './levels'
 import { events, type Ev } from './track'
 
 /*
@@ -91,7 +91,7 @@ export function read(s: Store, evs: Ev[] = []): Store {
     const q = qs.get(a[0])?.[0]
     return a.length === 2 && q?.first && +(q.meaning && q.reading) === a[1] ? [a[0], q.meaning ? 1 : 0, q.reading ? 1 : 0] : a
   })
-  return { ...s, cards, ...(answers?.length && { answers, ...posterior(start(s), answers) }), v: 2 }
+  return { ...s, cards, ...(answers?.length && { answers, ...fitAll(s, answers) }), v: 2 }
 }
 
 /** What is saved in this browser. What an earlier version saved is kept as it was, under its own key, if there is room. */

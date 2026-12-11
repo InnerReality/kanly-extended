@@ -148,8 +148,8 @@ it('remembers a kanji\'s meaning and its reading apart, each moved by its own an
   expect(marks(missed, '時')).toBe('learning r-known')
   // what can be read of text, by meaning and by reading: the same for what was never asked, apart for a card
   const before = reach(blank, 0), after = reach(meet(blank, '時', 0, true, false), DAY)
-  expect(before.meaning).toBe(before.reading)
-  expect(after.meaning - after.reading).toBeGreaterThan(0.9 * KANJI['時'].freq)
+  expect(before.meaning).toBe(before.readingJp)
+  expect(after.meaning - after.readingJp).toBeGreaterThan(0.9 * KANJI['時'].freq)
   // a part has a meaning only
   const part = answer(meet(blank, '亻', 0, false, false), '亻', true, true, 10 * MIN)
   expect(part.cards['亻'].r).toBeUndefined()

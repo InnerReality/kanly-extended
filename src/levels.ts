@@ -64,6 +64,17 @@ and a kanji is known in both, which is what μ and p above are about, up to the 
 both, and each answer is evidence about its own edge. Before any answer the two are the same, a lead of n kanji
 exp(−n / LEAD) as likely as none (LEAD = 300); 20 answers with the meaning right and the reading wrong move them
 apart by hundreds (levels.test.ts).
+
+Two priors, joined. A learner knows kanji in two languages at once — Japanese by a course (N5, N4 …) and Chinese by
+HSK — and the first quiz asks "do you know this kanji?", an answer that can come from either. So the chance it is
+known is not one Fermi sea but the two joined:
+
+  p(known) = 1 − (1 − p_jp)(1 − p_cn)
+
+with p_jp the Japanese edge above, in the difficulty order, and p_cn the Chinese one in the Chinese order (the
+characters by how often they are written, ZBY below), its frontier at the HSK level picked. An answer is attributed
+to the language it came from: one about a kanji the Chinese level covers says little about the Japanese edge, and
+the estimates are not inflated by what the other language already gives (posterior, w below).
 */
 export const T = 260
 export const ALPHA = 0  // how much strokes count as effort: 0 = by frequency alone (parts still come first), 1 = per stroke
@@ -170,11 +181,35 @@ const walk = (t: Tree, out: Set<string>) => { out.add(t.el); t.kids.forEach(k =>
 export const mu = (s: Store, of?: Aspect) => (of && s.mus ? s.mus[of] : s.mu) ?? BEGINNER
 export const temp = (s: Store) => s.T ?? T
 export const lam = (s: Store) => s.lam ?? LAMBDA
-/** p(known) for this learner: meaning and reading both, or the one asked for (of). */
-/** The chance a Mandarin reading was known before: whether the HSK level picked covers the character. */
-export const pZh = (s: Store, el: string) => s.zh && HANZI[el]?.hsk ? (HANZI[el].hsk! <= s.zh ? 0.9 : HANZI[el].hsk! === s.zh + 1 ? 0.3 : 0) : 0
-/** The meaning is known if either language's level covers it; the Japanese reading by the Japanese level alone. */
-export const pOf = (s: Store, el: string, of?: Aspect) => { const p = pKnown(el, mu(s, of), temp(s), lam(s)); return of === 'r' ? p : Math.max(p, pZh(s, el)) }
+/* The Chinese order: the characters by the list they are on — the HSK level, the order a Chinese learner meets them
+in. It is not the frequency order: the lists are not a prefix of it (of the 943 most used characters, 264 are on a
+level above 3), so a count of the most used ones would credit a learner with characters they never studied. A
+character outside the lists (hsk 0, the rare ones) stands beyond HSK 9. */
+export const zLevelOf = (el: string) => HANZI[el]?.hsk || 8
+/** How wide the Chinese frontier is taken to be, in HSK levels: half known at the frontier, nearly so a half level
+ * above it, hardly one and a half above. */
+export const WZ = 0.75
+/** The Chinese edge: where the frontier of Chinese knowledge stands, in HSK levels — the level picked on the first
+ * screen, moved by the answers and the probes that test it (probe.ts, zFit). */
+export const zhEdge = (s: Store) => s.zm ?? s.zh ?? 0
+/** The chance a Mandarin reading was known before: the Chinese frontier over the levels, blurred by WZ. A curve,
+ * where it was a step (0.9 within the level, 0.3 one above): a level's edge is not a line drawn between two levels,
+ * and the characters a half level above are met in the words of the level below. */
+export const pZh = (s: Store, el: string) => s.zh ? pCn(el, zhEdge(s)) : 0
+/** The chance the character is known in Chinese, at the Chinese edge: the frontier over the levels, blurred. */
+const pCn = (el: string, cn: number) => Phi((cn - zLevelOf(el) + 0.5) / WZ)
+/** The chance the meaning is known: the Japanese edge, joined with the Chinese one. Either frontier covers it, so
+ * they are joined and not taken as the higher: 1 − (1 − p_jp)(1 − p_cn). */
+export const pMean = (el: string, mu: number, t: number, lam: number, cn?: number) => {
+  const jp = pKnown(el, mu, t, lam)
+  return cn === undefined ? jp : 1 - (1 - jp) * (1 - pCn(el, cn))
+}
+/** p(known) for this learner: meaning and reading both, or the one asked for (of). The meaning is known in Japanese
+ * or in Chinese; the Japanese reading by the Japanese level alone, since no Chinese knowledge gives it. */
+export const pOf = (s: Store, el: string, of?: Aspect) => {
+  const p = pMean(el, mu(s, of), temp(s), lam(s), s.zh ? zhEdge(s) : undefined)
+  return of === 'r' ? pKnown(el, mu(s, of), temp(s), lam(s)) : p
+}
 export const standingZh = (s: Store, el: string): Standing => statusZh(s, el) ?? (pZh(s, el) > 0.5 ? 'assumed' : 'new')
 
 /*
@@ -261,14 +296,14 @@ export const upcoming = (s: Store, tau: number, n = 9): string[] => fresh(s, tau
  * the hook took the first from, when it did. */
 function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; hook?: Sib } {
   // the edge the chances are read against: the fitted one, or a draw over its interval while the fit is loose
-  const m = assumed(s), t = temp(s), l = lam(s), seed = s.seed ?? 0
+  const m = assumed(s), t = temp(s), l = lam(s), seed = s.seed ?? 0, cn = s.zh ? zhEdge(s) : undefined
   // which characters the stream may ask about (lang.ts): the ones of the script asked, gathered once rather than
   // asked of every kanji in the loop below
   const script = lang() === 'both' ? null : new Set(Object.keys(KANJI).filter(ch => inScript(ch)))
   const seen = new Set(Object.keys(s.cards))
   const shapes = new Set<string>()
   seen.forEach(id => KANJI[id] ? walk(KANJI[id].tree, shapes) : shapes.add(id))
-  const known = (el: string) => shapes.has(el) || pKnown(el, m, t, l) >= 0.5
+  const known = (el: string) => shapes.has(el) || pMean(el, m, t, l, cn) >= 0.5
   const out: string[] = []
   let first = -Infinity, hook: Sib | undefined
   // the hook fires once, on the first pick, at 0.4 τ of the time; nothing else about the queue moves
@@ -281,7 +316,8 @@ function fresh(s: Store, tau: number, n: number): { els: string[]; w: number; ho
       // nothing is left out for being likely known: its weight has the chance that it is not, so an N2 learner is
       // asked about 時 after all that is less sure, and whoever knows every kanji is still asked, the least sure first.
       // Leaving out what was over 90% likely left nothing to ask after two right answers at N1, or 57 from none
-      const p = pKnown(ch, m, t, l)
+      // the chance it is known joins the two priors: a kanji the Chinese level covers is not new to be learned
+      const p = pMean(ch, m, t, l, cn)
       const w = lnNew(k.freq, 1 - p, cost(k.tree, known) ** ALPHA) + (sisterKnown(s, ch) ? SISTER : 0) + (tau + JITTER) * gumbel(ch, seed)
       if (w > top) { top = w; best = ch }
     }
@@ -324,9 +360,16 @@ const lse = (a: number, b: number) => a === -Infinity ? b : b === -Infinity ? a 
  * μ_r is; one saved before the two were told apart (both right or not) says where the lower edge is, as it did then:
  * with such answers alone the fit is the one it was. The prior is on the lower edge (the level picked, give or take
  * 400) and on the lead, so the weight of a pair of edges is a product of a term in the lower and a term in the upper,
- * and the sums over pairs are running sums. */
-export function posterior(start: { mu: number; T: number }, answers: Answer[]): { mu: number; T: number; sd: number; lam: number; mus: Record<Aspect, number> } {
+ * and the sums over pairs are running sums.
+ *
+ * cn is the Chinese edge in the Chinese order's ranks, undefined when no Chinese level is picked. An answer is
+ * weighted by how much the Chinese prior does not explain it (w = 1 − p_cn): an answer about a kanji the Chinese
+ * level covers is evidence of the Chinese knowledge, and says little of the Japanese edge, so the Japanese estimate
+ * is not inflated by what the other language already gives.
+ */
+export function posterior(start: { mu: number; T: number }, answers: Answer[], cn?: number): { mu: number; T: number; sd: number; lam: number; mus: Record<Aspect, number> } {
   const n = MUS.length, k = (MUS[1] - MUS[0]) / LEAD
+  const pcn = answers.map(([ch]) => cn === undefined ? 0 : pCn(ch, cn))
   // the prior of the lower edge, whatever the grid leaves of leads above it: ln of exp(−k d) summed over the leads d ≥ 0 of one edge and d > 0 of the other
   const room = MUS.map((_, i) => Math.log(2 * (1 - Math.exp(-k * (n - i))) / (1 - Math.exp(-k)) - 1))
   const fits = LAMBDAS.map(l => {
@@ -335,11 +378,11 @@ export function posterior(start: { mu: number; T: number }, answers: Answer[]): 
       // ln of what says where the lower edge is (lo), the meaning's (m) and the reading's (r), at each μ of the grid
       const lo = MUS.map((x, i) => -(((x - start.mu) / PRIOR) ** 2) / 2 - room[i]), m = MUS.map(() => 0), r = MUS.map(() => 0)
       answers.forEach(([, a, b], q) => MUS.forEach((x, i) => {
-        const p = Phi((x - es[q]) / t)
-        if (b === undefined) { const right = p * (1 - SLIP - GUESS) + GUESS; lo[i] += Math.log(a ? right : 1 - right); return }
+        const p = Phi((x - es[q]) / t), w = 1 - pcn[q]
+        if (b === undefined) { const right = p * (1 - SLIP - GUESS) + GUESS; lo[i] += w * Math.log(a ? right : 1 - right); return }
         const right = p * (1 - SLIP / 2 - Math.sqrt(GUESS)) + Math.sqrt(GUESS), wrong = Math.log(1 - right), ok = Math.log(right)
-        m[i] += a ? ok : wrong
-        r[i] += b ? ok : wrong
+        m[i] += w * (a ? ok : wrong)
+        r[i] += w * (b ? ok : wrong)
       }))
       // the lower edge at i: the meaning's, with the reading's at i or above (A), or the reading's, the meaning's above (B)
       const A = MUS.map(() => 0), B = MUS.map(() => 0), M = MUS.map(() => 0), R = MUS.map(() => 0)
@@ -386,13 +429,41 @@ export const start = (s: Store) => s.start ?? { mu: BEGINNER, T }
 export const startAt = (s: Store, l: { mu: number; T: number }): Store => {
   // a list is blurrier than a person who passed it (N2: T = 412), so start sharper and let answers widen it
   const st = { mu: l.mu, T: Math.min(l.T, 200) }
-  return { ...s, start: st, ...(s.answers?.length ? posterior(st, s.answers) : { ...st, lam: undefined, mus: undefined, sd: undefined }) }
+  if (!s.answers?.length) return { ...s, start: st, ...st, lam: undefined, mus: undefined, sd: undefined }
+  return { ...s, start: st, ...fitAll({ ...s, start: st }, s.answers) }
 }
 
-/** After a kanji's first quiz, its meaning right or not, its reading right or not: the new posterior. */
-export function update(s: Store, el: string, meaning: boolean, reading = meaning): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'sd' | 'answers'> {
+/** The Chinese edge fitted to the answers, over the levels: a grid, a prior at the level picked (give or take
+ * ZPRIOR levels), and each answer's likelihood weighted by how much the Japanese prior does not explain it, so a
+ * kanji known in Japanese is not credited twice for what the other language already knows. */
+export const ZPRIOR = 1.5
+export const ZC = Array.from({ length: 41 }, (_, i) => i * 0.25)  // 0 … 10 levels
+export function zFit(zh: number, answers: Answer[], jpm: number): number {
+  const es = answers.map(([ch]) => zLevelOf(ch)), w = answers.map(([ch]) => 1 - pKnown(ch, jpm, T, LAMBDA))
+  const lo = ZC.map(x => -(((x - zh) / ZPRIOR) ** 2) / 2)
+  answers.forEach(([, a], q) => ZC.forEach((x, i) => {
+    const right = pCn(answers[q][0], x) * (1 - SLIP / 2 - Math.sqrt(GUESS)) + Math.sqrt(GUESS)
+    lo[i] += w[q] * Math.log(a ? right : 1 - right)
+  }))
+  const z = Math.max(...lo)
+  let sum = 0, m = 0
+  for (let i = 0; i < ZC.length; i++) { const q = Math.exp(lo[i] - z); sum += q; m += q * ZC[i] }
+  return m / sum
+}
+
+/** Both edges fitted to the answers: the Japanese one over its grid, the Chinese one over the levels. Each is
+ * weighted by how much the other's prior does not explain the answers, so neither is credited twice for what the
+ * other language already knows, and the two priors are fitted against each other's starting estimate, not iterated. */
+export function fitAll(s: Store, answers: Answer[]): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'sd' | 'zm'> {
+  const jp = posterior(start(s), answers, s.zh ? zhEdge(s) : undefined)
+  return { ...jp, ...(s.zh ? { zm: zFit(s.zh, answers, jp.mus.m) } : {}) }
+}
+
+/** After a kanji's first quiz, its meaning right or not, its reading right or not: the new posterior, of both
+ * languages. */
+export function update(s: Store, el: string, meaning: boolean, reading = meaning): Pick<Store, 'mu' | 'T' | 'lam' | 'mus' | 'sd' | 'zm' | 'answers'> {
   const answers: Answer[] = [...(s.answers ?? []), [el, meaning ? 1 : 0, reading ? 1 : 0]]
-  return { ...posterior(start(s), answers), answers }
+  return { ...fitAll(s, answers), answers }
 }
 
 /** The spreads of an interval, as at 95%. */
@@ -402,7 +473,7 @@ export const Z = 1.96
 export const EXPL = 200
 /** How sure the level is: the posterior spread of the edge, in kanji. Two answers leave it wide (hundreds), eighty
  * narrow it (tens). */
-export const spread = (s: Store) => s.sd ?? posterior(start(s), s.answers ?? []).sd
+export const spread = (s: Store) => s.sd ?? posterior(start(s), s.answers ?? [], s.zh ? zhEdge(s) : undefined).sd
 /** The level as an interval: the fitted edge, Z spreads either side, and how many answers it rests on. */
 export const interval = (s: Store) => { const sd = spread(s), m = mu(s); return { mu: m, sd, lo: m - Z * sd, hi: m + Z * sd, n: (s.answers ?? []).length } }
 /** The uncertainty of what is known of text, as a share: the level's spread carried through each kanji's chance of
@@ -445,13 +516,17 @@ export const marks = (s: Store, el: string): string => {
 export const reach = (s: Store, now = Date.now()) => known(s, now, true)
 
 /** How many kanji the learner knows now, by meaning and by reading, counted the same way: each card by its chances of
- * recall, the rest by the chance it was known before. byUse: each kanji as often as it is written, so a share of text. */
+ * recall, the rest by the chance it was known before. The reading is of each language apart: the Japanese one by the
+ * Japanese frontier (its card's memory of the reading, if it has one), the Mandarin one by the Chinese frontier and
+ * its card's memory of the pinyin (Card.z) — a character no Chinese word uses is not read in Mandarin at all. byUse:
+ * each kanji as often as it is written, so a share of text. */
 export const known = (s: Store, now = Date.now(), byUse = false) => {
-  let meaning = 0, reading = 0
+  let meaning = 0, readingJp = 0, readingZh = 0
   for (const [ch, k] of Object.entries(KANJI)) {
     const c = s.cards[ch], w = byUse ? k.freq : 1
     meaning += w * (c ? recall(c.m, now) : pOf(s, ch, 'm'))
-    reading += w * (c ? recall(c.r ?? c.m, now) : pOf(s, ch, 'r'))
+    readingJp += w * (c ? recall(c.r ?? c.m, now) : pOf(s, ch, 'r'))
+    readingZh += w * (c && c.z ? recall(c.z, now) : pZh(s, ch))
   }
-  return { meaning, reading }
+  return { meaning, readingJp, readingZh }
 }

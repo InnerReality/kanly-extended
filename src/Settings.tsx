@@ -14,7 +14,7 @@ const r10 = (x: number) => Math.max(0, Math.round(x / 10) * 10)
  * and how sure it is, the spread of the answers so far either side of it (interval, in levels.ts): two answers leave
  * it wide, eighty narrow it. */
 const level = (s: Store) => {
-  const { meaning: m, reading: r } = known(s)
+  const { meaning: m, readingJp: r } = known(s)
   const { sd, n } = interval(s)
   const base = Math.abs(m - r) < 10 ? `about ${r10((m + r) / 2)} kanji` : `about ${r10(m)} kanji by meaning, ${r10(r)} by reading`
   return `${base}, ± ${r10(sd)} on ${n} answers`

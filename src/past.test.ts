@@ -77,7 +77,7 @@ it('tells the two memories apart by the answers logged, followed in order', () =
   expect(part).toEqual({ id: '亻', m: { s: 5, t: T0 }, reps: 1, lapses: 0 })
   // what can be read: the meaning of 時 now counts, its reading does not
   const can = reach(s, T0 + 2 * DAY)
-  expect(can.meaning - can.reading).toBeGreaterThan(0.9 * KANJI['時'].freq)
+  expect(can.meaning - can.readingJp).toBeGreaterThan(0.9 * KANJI['時'].freq)
   // the level: fitted to the same answers with the two apart, the meanings ahead
   expect(s.answers).toEqual([['時', 1, 0], ['人', 1, 1], ['山', 1, 1], ['川', 1, 0]])
   expect(s.mus!.m).toBeGreaterThan(s.mus!.r)
@@ -97,7 +97,7 @@ it.runIf(EXPORT)('reads an export', async () => {
   const { events: evs = [], notes: _, ...old } = JSON.parse((await import(/* @vite-ignore */ fs)).readFileSync(EXPORT, 'utf8'))
   const now = Math.max(...evs.map((e: Ev) => e.t), ...Object.values(old.cards as Record<string, { t?: number; m?: { t: number } }>).map(c => c.t ?? c.m?.t ?? 0))
   const as = read(old), s = read(old, evs)
-  const pct = (c: { meaning: number; reading: number }) => `meaning ${(c.meaning * 100).toFixed(1)}% reading ${(c.reading * 100).toFixed(1)}%`
+  const pct = (c: { meaning: number; readingJp: number; readingZh: number }) => `meaning ${(c.meaning * 100).toFixed(1)}% Mandarin ${(c.readingZh * 100).toFixed(1)}%`
   console.log('one memory as both: ', pct(reach(as, now)), '| level', Math.round(as.mu!), 'T', Math.round(as.T!), 'λ', as.lam, as.mus)
   console.log('by the answers logged:', pct(reach(s, now)), '| level', Math.round(s.mu!), 'T', Math.round(s.T!), 'λ', s.lam, s.mus)
   const day = (x: number) => x < 1 ? `${Math.round(x * 1440)}min` : `${x.toFixed(1)}d`

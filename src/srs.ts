@@ -53,8 +53,10 @@ export type Answer = [string, 0 | 1, (0 | 1)?]
  * sd: how sure the level is, the posterior spread of the edge in kanji (levels.ts); off: the kinds of question turned
  * off on the learn screen; v: how it is saved (2: a kanji's meaning and reading remembered apart; earlier ones are read
  * in past.ts). */
-export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number; samples?: Record<string, number> }
-/** zh: the HSK level picked for Chinese (1 to 6, 7 for 7-9; 0 or none: none yet). */
+export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number; zm?: number; samples?: Record<string, number> }
+/** zh: the HSK level picked for Chinese (1 to 6, 7 for 7-9; 0 or none: none yet). zm: the Chinese edge — where the
+ * frontier of Chinese knowledge stands, in HSK levels (levels.ts, zLevelOf, zhEdge); the level picked on the first
+ * screen until the probes that test the Chinese prior move it, and fitted to the answers as the Japanese edge is. */
 export type Fit = Partial<Pick<Store, 'mu' | 'T' | 'sd' | 'lam' | 'mus' | 'answers'>>
 
 export const KEY = 'kanly/v1'

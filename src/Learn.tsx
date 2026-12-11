@@ -48,7 +48,7 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
   return (
     <div className="learn">
       {!cur ? <div className="empty">{store.off?.length ? 'Nothing to ask.' : Object.keys(store.cards).length < ORDER.length ? 'Nothing to ask now.' : `All ${ORDER.length} items learned.`}</div>
-        : cur.kind === 'probe' ? <Probe key={'probe' + cur.el + store.log.length} el={cur.el} learned={!!store.cards[cur.el]} store={store} open={open} autoSpeak={autoSpeak} done={done} />
+        : cur.kind === 'probe' ? <Probe key={'probe' + cur.el + store.log.length} el={cur.el} learned={!!store.cards[cur.el]} zh={!!cur.zh} store={store} open={open} autoSpeak={autoSpeak} done={done} />
         : cur.kind === 'new' ? <Fresh key={cur.el} el={cur.el} hook={cur.hook} store={store} open={open} autoSpeak={autoSpeak} done={done} then={then} />
         : <Review key={cur.el + cur.kind + store.cards[cur.el]?.reps} id={cur.el} byWord={cur.kind === 'words'} store={store} open={open} autoSpeak={autoSpeak} done={done} />}
       {/* a click leaves the focus where it was (a field being typed in); a key on a toggle is the toggle's alone,
@@ -101,13 +101,13 @@ function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: st
  *
  * Nothing is said of it on the screen: it is a card like any other, and the level pick on the first screen is a probe
  * in the same sense — the prior it sets is what these answers test. */
-function Probe({ el, store, open, autoSpeak, done, learned }: Item & { el: string; learned: boolean }) {
+function Probe({ el, store, open, autoSpeak, done, learned, zh }: Item & { el: string; learned: boolean; zh: boolean }) {
   const [res, setRes] = useState<Result | null>(null)
   const commit = () => {
     const now = Date.now(), meaning = !!res?.meaning, reading = !!res?.reading
     const fit = hasJp(el) ? update(store, el, meaning, reading) : {}
-    track('probe', { in: 'learn', el, meaning, reading, learned, stands: confirms(store), p: pOf(store, el), mu: mu(store) })
-    done(graded(store, el, now, meaning, reading, fit))
+    track('probe', { in: 'learn', el, meaning, reading, learned, zh, stands: confirms(store), p: pOf(store, el), mu: mu(store) })
+    done(graded(store, el, now, meaning, reading, fit, zh))
   }
   const shown = !!res || !KANJI[el]
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KANJI, hasJp } from './data'
-import { LEVELS, levelOf, mu, startAt, update } from './levels'
-import { BAND, DECAY, EVERY_MAX, EVERY_MIN, confirms, gap, probe, probeDue, sampled, surprise, withSample } from './probe'
+import { LEVELS, levelOf, mu, startAt, update, zLevelOf } from './levels'
+import { BAND, DECAY, EVERY_MAX, EVERY_MIN, confirms, gap, graded, probe, probeDue, sampled, surprise, withSample } from './probe'
 import { empty } from './srs'
 
 const n5 = LEVELS.find(l => l.label.startsWith('JLPT N5'))!
@@ -53,5 +53,17 @@ describe('the probe', () => {
     const els = new Set(Array.from({ length: 12 }, (_, i) => probe(seeded(100 + i), now)?.el))
     expect(els.size).toBeGreaterThan(2)                         // a second visit asks another kanji
     expect(probe(seeded(7), now)?.el).toBe(probe(seeded(7), now + 1)?.el)   // and the same session the same one
+  })
+  it('the two priors are tested alternately: an odd sample of Chinese, an even of Japanese, and a Chinese one makes no card', () => {
+    const zh = { ...at(n5.mu), zh: 2, seed: 3 }
+    const first = probe(zh, 1)!                                    // no samples yet: even, so the Japanese prior
+    expect(first.zh).toBe(false)
+    const one = withSample(zh, first.el, 1)
+    const second = probe(one, 1 + DECAY)!                          // one sample: odd, so the Chinese prior
+    expect(second.zh).toBe(true)
+    expect(Math.abs(zLevelOf(second.el) - 2)).toBeLessThanOrEqual(1)
+    const g = graded(one, second.el, 1 + DECAY, false, false, {}, true)
+    expect(Object.keys(g.cards).length).toBe(0)                    // no card: the probe tests the prior, it does not teach
+    expect(g.zm).toBeDefined()                                     // and the Chinese edge moved
   })
 })

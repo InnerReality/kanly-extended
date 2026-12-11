@@ -1,6 +1,7 @@
 import { KANJI, hasJp } from './data'
-import { draw, levelOf, mu, pOf, PRIOR } from './levels'
-import { answer, meet, S1, type Fit, type Store } from './srs'
+import { HANZI } from './hanzi'
+import { draw, fitAll, levelOf, mu, pOf, PRIOR, zLevelOf, zhEdge } from './levels'
+import { answer, meet, S1, type Answer, type Fit, type Store } from './srs'
 
 /** The band a probe is drawn from: kanji of the level picked on the first screen, within this many kanji of
  * difficulty of it. Whether the learner stands there is what the probe tests. */
@@ -34,17 +35,29 @@ const answers = (s: Store) => s.log.length + Object.keys(s.samples ?? {}).length
  * differs between visits while a session's answers stay put. */
 export const probeDue = (s: Store) => draw(s.seed ?? 0, answers(s)) < 1 / gap(s)
 
+/** The characters a Chinese probe is drawn from: those of the level picked and the one above it, not asked lately.
+ * Which of the two priors a probe tests is what the learner stands at, and the answer says. */
+export function probeZh(s: Store, now: number): string | undefined {
+  if (!s.zh) return undefined
+  const seed = s.seed ?? 0
+  const band = Object.keys(HANZI).filter(ch => !sampled(s, ch, now) && Math.abs(zLevelOf(ch) - zhEdge(s)) <= 1)
+  return band.length ? band[Math.floor(draw(seed, answers(s), band.length) * band.length)] : undefined
+}
+
 /** The kanji to test the prior with, and whether it is one already learned: a kanji of the level picked, not asked
  * lately. Those without a card come first — they are the level's own next items; when none are left, a learned kanji
- * stands in, and then its own memory governs when it comes back, as in the SRS. */
-export function probe(s: Store, now: number): { el: string; learned: boolean } | undefined {
+ * stands in, and then its own memory governs when it comes back, as in the SRS. The two priors are tested
+ * alternately: an odd sample tests the Chinese one, an even one the Japanese (zh). */
+export function probe(s: Store, now: number): { el: string; learned: boolean; zh: boolean } | undefined {
   const start = s.start
   if (!start) return undefined
   const seed = s.seed ?? 0
+  const zh = Object.keys(s.samples ?? {}).length % 2 === 1 ? probeZh(s, now) : undefined
+  if (zh) return { el: zh, learned: !!s.cards[zh], zh: true }
   const band = Object.keys(KANJI).filter(ch => hasJp(ch) && !sampled(s, ch, now) && Math.abs(levelOf(ch) - start.mu) <= BAND)
   const fresh = band.filter(ch => !s.cards[ch]), learned = band.filter(ch => !!s.cards[ch])
   const pool = fresh.length ? fresh : learned
-  return pool.length ? { el: pool[Math.floor(draw(seed, answers(s), pool.length) * pool.length)], learned: !fresh.length } : undefined
+  return pool.length ? { el: pool[Math.floor(draw(seed, answers(s), pool.length) * pool.length)], learned: !fresh.length, zh: false } : undefined
 }
 
 /** Whether the estimate still stands at the level picked, so the prior is right and a probe's kanji is the level's own
@@ -52,13 +65,23 @@ export function probe(s: Store, now: number): { el: string; learned: boolean } |
  * back as a probe after the decay, not into the stream. */
 export const confirms = (s: Store) => { const start = s.start; return !!start && Math.abs((s.mu ?? start.mu) - start.mu) <= PRIOR / 2 }
 
+/** A Chinese probe's answer: appended to the answers as the meaning alone, and both edges fitted to them — the
+ * Japanese one weighted by how much the Chinese prior covers the kanji, the Chinese one by how much the Japanese
+ * prior does not explain it. No card: the probe tests the prior, it does not teach. */
+const tested = (s: Store, ch: string, meaning: boolean): Store => {
+  const answers: Answer[] = [...(s.answers ?? []), [ch, meaning ? 1 : 0]]
+  return { ...s, ...fitAll(s, answers), answers }
+}
+
 /** What a probe's answer becomes, with its sample recorded: a kanji already learned is answered as the SRS answers it;
  * while the estimate still stands at the level picked the kanji is that level's own next one and is learned; once the
  * estimate has moved away the answer is only a sample — no card, and the kanji comes back as a probe after the decay,
- * not into the stream. */
-export const graded = (s: Store, ch: string, now: number, meaning: boolean, reading: boolean, fit: Fit): Store => {
-  const next = s.cards[ch] ? answer(s, ch, meaning, reading, now)
-    : confirms(s) ? meet(s, ch, now, meaning, reading, fit, pOf(s, ch))
-      : { ...s, ...fit }
+ * not into the stream. A Chinese probe (zh) tests the Chinese prior instead: its answer moves the Chinese edge and
+ * makes no card. */
+export const graded = (s: Store, ch: string, now: number, meaning: boolean, reading: boolean, fit: Fit, zh = false): Store => {
+  const next = zh ? tested(s, ch, meaning)
+    : s.cards[ch] ? answer(s, ch, meaning, reading, now)
+      : confirms(s) ? meet(s, ch, now, meaning, reading, fit, pOf(s, ch))
+        : { ...s, ...fit }
   return withSample(next, ch, now)
 }
