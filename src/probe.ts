@@ -64,7 +64,8 @@ export function probe(s: Store, now: number): { el: string; learned: boolean; zh
 
 /** Whether the estimate still stands at the level picked, so the prior is right and a probe's kanji is the level's own
  * next one to be learned. Once the estimate has moved away, the answer is only a sample: no card, and the kanji comes
- * back as a probe after the decay, not into the stream. */
+ * back as a probe once it has decayed. The stream does not read the samples, so the kanji may still come round as a
+ * new item on its own merits — a gate for it is an open question, not settled here. */
 export const confirms = (s: Store) => { const start = s.start; return !!start && Math.abs((s.mu ?? start.mu) - start.mu) <= PRIOR / 2 }
 
 /** A Chinese probe's answer: appended to the answers as the meaning alone, and both edges fitted to them — the
