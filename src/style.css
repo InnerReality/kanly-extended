@@ -405,6 +405,10 @@ i.s1 { background: var(--s1); } i.s2 { background: var(--s2); } i.s3 { backgroun
 .levels tr.on button { color: var(--accent); }
 @media (hover: hover) { .levels tr:has(button):hover td:first-child { text-decoration: underline; text-underline-offset: 3px; } }
 .levels .num { width: 64px; }
+/* the Chinese levels, one run of buttons after the table: the count beside each, as on the first screen (.start .n) */
+.levels .run { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; margin-bottom: 14px; }
+.levels .run .link { font: inherit; }
+.levels .run .n { color: var(--muted); font-size: 13px; margin-left: 6px; }
 @media (hover: hover) { .settings .lk:hover { color: var(--ink); } }
 /* what is done with the progress: words underlined as links are, the one that forgets it all in red */
 .settings .acts { gap: 20px; }

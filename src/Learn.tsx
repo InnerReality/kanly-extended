@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { KANJI, ORDER, hasJp } from './data'
 import { HANZI } from './hanzi'
 import { answerZh, meet, type Kind, type Store } from './srs'
-import { LEVELS, lam, mu, pOf, pZh, startAt, update, upcoming } from './levels'
+import { HSK, LEVELS, lam, mu, pOf, pZh, startAt, update, upcoming } from './levels'
 import { confirms, graded } from './probe'
 import { KINDS, ask, asks } from './words'
 import { type Sib } from './siblings'
@@ -129,7 +129,6 @@ function Probe({ el, store, open, autoSpeak, done, learned, zh }: Item & { el: s
   )
 }
 
-const HSK = [1, 2, 3, 4, 5, 6, 7]
 /** How much is known already, in each language: a Japanese level (JLPT or kanji kentei) and a Chinese one (HSK 3.0);
  * either may be none yet. Both are asked whatever script is to be practised (lang.ts): turning Chinese off says what
  * is to be learned, not what is known, and a Chinese native who has turned it off still stands at an HSK level. A

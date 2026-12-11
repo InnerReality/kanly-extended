@@ -194,6 +194,9 @@ const ZCOUNT = new Map(Array.from({ length: 10 }, (_, n) => [n, ZORD.filter(c =>
  * front of the order, so that nothing is assumed known in Chinese (the most used character is one in fifty thousand),
  * and the answers move the frontier up from there. */
 export const zStart = (level?: number) => (level ?? 0) <= 0 ? -4 * WZ : (ZCOUNT.get(level ?? 0) ?? ZORD.length)
+/** The HSK levels asked about, none yet being 0: the same list on the first screen (Learn.tsx, Start) and in settings
+ * (Settings.tsx), where the level can be set again. HSK 7 stands for 7–9, the whole of the list above it. */
+export const HSK = [1, 2, 3, 4, 5, 6, 7]
 /** How wide the Chinese frontier is taken to be, in characters of the Chinese order: half known at the frontier,
  * hardly known WZ above it. */
 export const WZ = 250

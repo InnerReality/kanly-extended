@@ -2,7 +2,7 @@ import { MEANING, empty, type Store } from './srs'
 import { events, setEvents, track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
-import { BREADTH, LEVELS, T, interval, known, startAt } from './levels'
+import { BREADTH, HSK, LEVELS, T, interval, known, startAt, zStart } from './levels'
 import { applyKana, loadKana, loadPace, loadPractice, loadRomaji, savePace, savePractice, saveRomaji } from './prefs'
 import { LANGS, lang, saveLang, type Lang } from './lang'
 import { explain, hideTip } from './Card'
@@ -32,30 +32,40 @@ const Switch = ({ on, flip, label }: { on: boolean; flip: (on: boolean) => void;
   <button className="sw" role="switch" aria-checked={on} aria-label={label} onClick={() => flip(!on)} />
 
 /** A window to set the level in: the official lists as a table, from the fewest kanji to the most, the one set marked,
- * and under them a number of one's own. A click on a row, or Enter on a number, sets it and closes the window; Escape
- * or a click outside closes it with nothing changed. */
-function Levels({ set, close, begin }: { set: number; close: () => void; begin: (l: { mu: number; T: number; label?: string }) => void }) {
+ * and under them a number of one's own; then the Chinese level, so both can be set again after starting. A click on a
+ * row, a level of Chinese, or Enter on a number sets them and closes the window; Escape or a click outside closes it
+ * with nothing changed. */
+function Levels({ set, setZh, close, begin }: { set: number; setZh: number; close: () => void; begin: (l: { mu: number; T: number; label?: string }, zh: number) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current?.showModal() }, [])
-  const take = (l: { mu: number; T: number; label?: string }) => { begin(l); close() }
+  const take = (l: { mu: number; T: number; label?: string }, zh: number) => { begin(l, zh); close() }
+  const jp = LEVELS[Math.max(0, set)]  // the Japanese level stands while a Chinese one is picked
   return (
     <dialog className="levels" ref={ref} onClose={close} onClick={e => { if (e.target === ref.current) close() }}>
       <h3>Set your level</h3>
-      <p className="said">About how many kanji you know already. Your answers adjust it from there.</p>
+      <p className="said">How many kanji you know already, in each language. Your answers adjust both from there.</p>
       <table>
         <tbody>
           {LEVELS.map((l, i) => { const [name, n] = l.label.split(', '); return (
-            <tr key={l.label} className={i === set ? 'on' : ''} onClick={() => take(l)}>
+            <tr key={l.label} className={i === set ? 'on' : ''} onClick={() => take(l, setZh)}>
               <td><button>{name}</button></td><td>{n ?? 'none yet'}</td><td>{i === set && 'set'}</td>
             </tr>
           ) })}
           <tr>
             <td>your own number</td>
             <td><input className="num" type="number" min={0} max={2136} step={50} placeholder="1200" aria-label="about how many kanji you know"
-              onKeyDown={e => { if (e.key === 'Enter' && e.currentTarget.value) take({ mu: +e.currentTarget.value, T }) }} /> kanji</td><td />
+              onKeyDown={e => { if (e.key === 'Enter' && e.currentTarget.value) take({ mu: +e.currentTarget.value, T }, setZh) }} /> kanji</td><td />
           </tr>
         </tbody>
       </table>
+      <p className="said">And how much you know in Chinese.</p>
+      <div className="run hsk">
+        {[0, ...HSK].map(n => (
+          <button key={n} className={'link' + (n === setZh ? ' on' : '')} onClick={() => take(jp, n)}>
+            {n === 0 ? 'none yet' : `HSK ${n === 7 ? '7–9' : n}`}<span className="n">{n === 0 ? '' : ` ${zStart(n)} characters`}</span>
+          </button>
+        ))}
+      </div>
       <button className="lk" onClick={close}>cancel</button>
     </dialog>
   )
@@ -71,10 +81,11 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
   const [rom, setRom] = useState(loadRomaji)
   const [practice, setPractice] = useState(loadPractice)
   const [l, setL] = useState<Lang>(() => lang())
-  /** Another starting level, off the list or a number of one's own: logged when it is another than the one set. */
-  const begin = (l: { mu: number; T: number; label?: string }) => {
-    if (l.mu !== store.start?.mu) track('start', { mu: l.mu, ...(l.label && { level: l.label.split(', ')[0] }), in: 'settings' })
-    onReplace(startAt(store, l))
+  /** Another starting level, in either language: logged when it is another than the one set. The answers have moved
+   * both frontiers, and setting a level says where belief starts again, so the fitted Chinese edge is dropped with it. */
+  const begin = (l: { mu: number; T: number; label?: string }, zh: number) => {
+    if (l.mu !== store.start?.mu || zh !== (store.zh ?? 0)) track('start', { mu: l.mu, zh, ...(l.label && { level: l.label.split(', ')[0] }), in: 'settings' })
+    onReplace({ ...startAt(store, l), zh, zm: undefined })
   }
   const care = store.care ?? MEANING
   const listed = LEVELS.findIndex(l => l.mu === store.start?.mu)
@@ -128,11 +139,11 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
         <span className="said">{autoSpeak ? 'each new kanji' : 'only when clicked'}</span>
       </span>
 
-      <span className="l gap" {...tip('your level', 'How many kanji you know, and how sure: the answers so far leave it that many kanji either side (± on the right). While the interval is wide the questions are asked below the level and above it alike, so an answer tightens it from either side; as answers come in it narrows and the questions come from the level itself.')}>Your level</span>
+      <span className="l gap" {...tip('your level', 'How many kanji you know, and how sure: the answers so far leave it that many kanji either side (± on the right). While the interval is wide the questions are asked below the level and above it alike, so an answer tightens it from either side; as answers come in it narrows and the questions come from the level itself. The Chinese level says how many characters you have met in Chinese, and the answers move that edge too, whatever script is asked about (lang.ts).')}>Your level</span>
       <span className="c gap">
         {/* one run of text, so that the three stand on one line whatever their sizes */}
-        <span className="run">{level(store)}{store.start && <span className="said">set to {listed >= 0 ? LEVELS[listed].label.split(', ')[0] : `${r10(store.start.mu)} kanji`}</span>}<button className="lk" onClick={() => setPick(true)}>change</button></span>
-        {pick && <Levels set={store.start ? listed : 0}close={() => setPick(false)} begin={begin} />}
+        <span className="run">{level(store)}{store.start && <span className="said">set to {listed >= 0 ? LEVELS[listed].label.split(', ')[0] : `${r10(store.start.mu)} kanji`}{store.zh ? `, HSK ${store.zh === 7 ? '7–9' : store.zh}` : ''}</span>}<button className="lk" onClick={() => setPick(true)}>change</button></span>
+        {pick && <Levels set={store.start ? listed : 0} setZh={store.zh ?? 0} close={() => setPick(false)} begin={begin} />}
       </span>
       <span className="l" {...tip('next kanji', 'Each kanji by how often it appears in text, over the effort to learn it; more variety spreads the order, a little slower, and brings in kanji confused with ones known already (待 beside 持, 清 beside 情).')}>Next kanji</span>
       <span className="c">
