@@ -1,4 +1,5 @@
 import rawH from './data/hanzi.json'
+import rawZ from './data/zhfreq.json'
 import rawT from './data/tatoeba.json'
 import { speak } from './speech'
 import { NATIVE, nativeSay } from './tts'
@@ -12,6 +13,16 @@ export type Hanzi = { t: string; s: string; py: string[]; zw: ZhWord[]; jz?: Rec
 export type Line = { c: 'cn' | 'jp'; L: number; k: string; text: string; trad?: string; rd: string; en: string; ruby?: [string, string][]; a?: string; notes?: string[]; tb?: boolean; cr?: [number, string, string] }
 
 export const HANZI = rawH as unknown as Record<string, Hanzi>
+/** How often each character Kanly teaches is written in Chinese, a share of all characters written
+ * (scripts/build_zhfreq.py, wordfreq over subtitles, web pages, news, books and Wikipedia) — the same measure as the
+ * Japanese freq of kanji.json, on the Chinese side. A character the dictionary does not know has none. */
+export const ZFREQ = rawZ as Record<string, number>
+/** The Chinese order: the characters by how often they are written, the most used first, as ranks. Ranks make the
+ * density of states flat, as on the Japanese side, so a frontier is a position in it. A character without a Chinese
+ * frequency stands past the end of the order. */
+export const ZORD = Object.keys(ZFREQ).filter(c => ZFREQ[c] > 0).sort((a, b) => ZFREQ[b] - ZFREQ[a])
+const ZRANK = new Map(ZORD.map((c, i) => [c, i]))
+export const zRankOf = (el: string) => ZRANK.get(el) ?? ZORD.length
 /** The course's own lines and recordings are private: they live in src/data/private/ (not in the public copy) and the
  * app works without them. */
 const PRIVATE = import.meta.glob('./data/private/*.json', { eager: true, import: 'default' }) as Record<string, unknown>
