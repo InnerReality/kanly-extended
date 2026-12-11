@@ -50,7 +50,7 @@ The workflow `.github/workflows/android.yml` builds the Android app on GitHub's 
 | [HSK 3.0](https://github.com/harukicoder/hsk30) character list | HSK levels | MIT |
 | [TBCL](https://coct.naer.edu.tw/), National Academy for Educational Research (Taiwan), via the [tocfl](https://crates.io/crates/tocfl) crate | Taiwan's character list | as published by NAER |
 | [kanji-lists](https://github.com/ffe4/kanji-lists) | the jōyō list | MIT |
-| [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer | word and character frequency | code Apache 2.0, data CC BY-SA 4.0 |
+| [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer | how often kanji are written in Japanese (`kanji.json` freq), and how often characters are written in Chinese (`zhfreq.json`, `scripts/build_zhfreq.py`) | code Apache 2.0, data CC BY-SA 4.0 |
 | [tshet-uinh](https://github.com/nk2028/tshet-uinh-js) and [tshet-uinh-examples](https://github.com/nk2028/tshet-uinh-examples) (nk2028), from the Qieyun and Guangyun | Middle Chinese positions, fanqie and glosses | MIT |
 | William H. Baxter, *A Handbook of Old Chinese Phonology* (1992) | the Middle Chinese transcription | the system as used by tshet-uinh-examples |
 | [Capacitor](https://capacitorjs.com) and [@capacitor-community/text-to-speech](https://github.com/capacitor-community/text-to-speech) | the Android and iOS app, and its read-aloud | MIT |

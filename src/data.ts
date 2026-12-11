@@ -64,6 +64,13 @@ type Data = {
 }
 
 export const D = raw as unknown as Data
+// freq: how often a kanji is written, a share of all kanji written. The build counts the four variant forms (剝, 頰,
+// 塡, 𠮟) beside the forms text usually writes, so the shares add to a little over one; divided here by their total,
+// so a share of what is known cannot pass one.
+{
+  const total = Object.values(D.kanji).reduce((a, k) => a + (k.freq ?? 0), 0)
+  for (const k of Object.values(D.kanji)) k.freq = (k.freq ?? 0) / total
+}
 export const KANJI = D.kanji
 export const COMP = D.components
 export const ORDER = D.order
