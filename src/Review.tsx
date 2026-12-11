@@ -63,7 +63,7 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   })
   const card = store.cards[id]
   if (line && !lineDone) return <div className="review"><SentenceQuiz id={line} el={id} store={store} onDone={ok => { track('sentence', { el: id, line, ok }); ok ? grade(true, true) : setLineDone(true) }} /></div>
-  if (k && zword) return <div className="review"><ZhWordQuiz el={id} w={zword} card={card} autoSpeak={autoSpeak} onDone={(m, r) => { const now = Date.now(); done(answerZh(answer(store, id, m, null, now), id, r, now)) }} /></div>
+  if (k && zword) return <div className="review"><ZhWordQuiz el={id} w={zword} card={card} open={open} autoSpeak={autoSpeak} onDone={(m, r) => { const now = Date.now(); done(answerZh(answer(store, id, m, null, now), id, r, now)) }} /></div>
   if (k && word) return <div className="review"><WordQuiz el={id} w={word} card={card} open={open} autoSpeak={autoSpeak} onDone={grade} /></div>
   if (k && !res) return <div className="review"><Quiz el={id} unknown="forgot" zh={which === 'z'} jp={which === 'r'} onDone={r => { track('quiz', { in: 'review', el: id, ...r, card, p: weakest(card, Date.now()) }); setRes(r) }} /></div>
   if (k && res && kun && !kunDone) return <div className="review"><KunQuiz el={id} onDone={ok => { track('kun', { el: id, word: kun.w.w, r: kun.r, ok, in: 'review' }); setKunDone(true) }} /></div>

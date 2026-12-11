@@ -2,11 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import type { Word } from './data'
 import type { Card as SrsCard } from './srs'
 import { WordRow } from './Card'
+import { isKanji } from './data'
 import { speak } from './speech'
 import { track } from './track'
 import { entries, glosses, meant, readAs } from './words'
 import { HANZI, speakZh, type ZhWord } from './hanzi'
 import { readsPinyin } from './pinyin'
+
+/** The characters of a word, each one opening its own card when it is clicked (task 32): a kanji inside a word stands
+ * on its own and its description is reached from here, the way the kanji of a Japanese word on a card are (Card.tsx,
+ * WordRow). Kana, and a kanji with no card of its own, stay plain. */
+function Chars({ text, open }: { text: string; open?: (el: string) => void }) {
+  return [...text].map((c, i) => open && isKanji(c)
+    ? <span key={i} className="to" onClick={e => { e.stopPropagation(); open(c) }}>{c}</span>
+    : <span key={i}>{c}</span>)
+}
 
 /** A word in kanji; its reading (kana or romaji) and its meaning are typed, then checked: each field turns green or
  * red where it stands and moves the kanji's memory of that (srs.ts), and the word as its card has it appears below. The screen stays the word's: a word has two
@@ -98,8 +108,10 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
 
 /** The same for the Mandarin reading: a Chinese word in traditional characters; its pinyin (tone marks, tone numbers or
  * none) and its meaning are typed, then checked. The pinyin moves the character's Mandarin memory, the meaning its
- * meaning one. Below, the word with its pinyin, its simplified form, and the Japanese word written the same where there is one. */
-export function ZhWordQuiz({ el, w, card, autoSpeak, onDone }: { el: string; w: ZhWord; card: SrsCard; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
+ * meaning one. Below, the word with its pinyin, its simplified form, and the Japanese word written the same where there is one.
+ * Every kanji of the word, and of the Japanese word beside it, opens its own card when clicked (task 32): a kanji
+ * inside a word stands on its own and its description is reached from here. */
+export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: ZhWord; card: SrsCard; open: (el: string) => void; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
   const [res, setRes] = useState<{ reading: boolean; tones: boolean; meaning: boolean; unsure?: boolean } | null>(null)
@@ -166,8 +178,8 @@ export function ZhWordQuiz({ el, w, card, autoSpeak, onDone }: { el: string; w: 
       {res && <ul className="pairs asked">
         <li className="phead"><span>Chinese</span><span>Japanese</span><span /></li>
         {same.map(x => <li key={x.p}>
-          <button type="button" className="pw zh" onClick={() => speakZh(x.t)}><ruby>{x.t}<rt>{x.p}</rt></ruby></button>
-          {x.jp ? <button type="button" className="pw" onClick={() => speak(x.jr!)}><ruby>{x.jp}<rt>{x.jr}</rt></ruby></button> : <span className="pnone" />}
+          <button type="button" className="pw zh" onClick={() => speakZh(x.t)} aria-label={`say ${x.t}`}><ruby><Chars text={x.t} open={open} /><rt>{x.p}</rt></ruby></button>
+          {x.jp ? <button type="button" className="pw" onClick={() => speak(x.jr!)} aria-label={`say ${x.jp}`}><ruby><Chars text={x.jp} open={open} /><rt>{x.jr}</rt></ruby></button> : <span className="pnone" />}
           <span className="wg">{x.g}{x.s !== x.t && <span className="tag">simplified {x.s}</span>}{res.reading && !res.tones && <span className="tag diff">tones not typed</span>}</span>
         </li>)}
       </ul>}
