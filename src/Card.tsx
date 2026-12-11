@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, RANK, RARE, extraStrokes, gloss, hira, isKanji, jpReadings, kata, lookalikes, romaji, soundFamily, type Tree, type Word } from './data'
 import type { Store } from './srs'
 import { marks, standing } from './levels'
+import { looksLike } from './siblings'
 import { track } from './track'
 import { Faces } from './Faces'
 import { hoverSay, speak, spoken } from './speech'
@@ -295,10 +296,12 @@ export function WordRow({ w, ch, dim, open, skip, quiet }: { w: Word; ch: string
   )
 }
 
-/** Kanji that differ from this one in a single part: the pairs worth telling apart. */
+/** Kanji worth telling apart from this one: those that differ in a single part, and those that look alike though
+ * their parts do not overlap (siblings.ts, looksLike: 万 beside 方). */
 export function Lookalikes({ ch, store, open }: { ch: string; store: Store; open: Open }) {
   const list = lookalikes(ch).slice(0, 8)
-  if (!list.length) return null
+  const also = looksLike(ch)
+  if (!list.length && !also.length) return null
   return (
     <div className="alike-list">
       {list.map(l => (
@@ -306,6 +309,12 @@ export function Lookalikes({ ch, store, open }: { ch: string; store: Store; open
           <span className="ch">{l.ch}</span>
           <span className="g">{gloss(l.ch)}</span>
           <span className="swap"><Glyph el={l.theirs} /> not <Glyph el={l.mine} /></span>
+        </button>
+      ))}
+      {also.map(c => (
+        <button key={c} className={'alike-item ' + marks(store, c)} onClick={() => open(c)}>
+          <span className="ch">{c}</span>
+          <span className="g">{gloss(c)}</span>
         </button>
       ))}
     </div>
@@ -392,7 +401,7 @@ export function Card({ el, store, open, autoSpeak = false, got, word, say }: { e
     if (s) speak(s)
   }, [el, autoSpeak, say])
   const used = c?.usedIn.length ?? 0
-  const alike = k ? lookalikes(el).length : 0
+  const alike = (k ? lookalikes(el).length : 0) + looksLike(el).length
   const [hover, setHover] = useState<string | null>(null)
   const [allWords, setAllWords] = useState(false)
   const asked = word && word.w !== el ? word : undefined

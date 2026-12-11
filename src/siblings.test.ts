@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { KANJI } from './data'
-import { confusions } from './siblings'
+import { KANJI, lookalikes } from './data'
+import { confusions, looksLike } from './siblings'
 import { meaningOptions, readingOptions } from './Quiz'
 
 describe('siblings', () => {
@@ -32,5 +32,12 @@ describe('siblings', () => {
     for (let i = 0; i < 200; i++) if (meaningOptions('待').concat(readingOptions('待')).some(c => conf.has(c))) seen++
     console.log('confusions among the offered, of 200 questions', seen)
     expect(seen).toBeGreaterThan(150)  // every question offered one
+  })
+  it('kanji that look alike without sharing a part are listed for each other', () => {
+    // 万 is 方 without the stroke on top: neither is the other with a part changed, so the part rule finds nothing
+    expect(lookalikes('方')).toEqual([])
+    expect(looksLike('方')).toEqual(['万'])
+    expect(looksLike('万')).toEqual(['方'])
+    expect(looksLike('人')).toEqual([])
   })
 })

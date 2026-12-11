@@ -24,5 +24,11 @@ export function confusions(ch: string, n = 5): Sib[] {
   return all
 }
 
+/** Kanji that look alike though neither is the other with a part changed, so the part rule cannot find them: 万 is
+ * 方 without the stroke on top, and the two are written alike but for it. Each is listed for the other, and shown
+ * under look-alikes on both cards (Card.tsx, Lookalikes) beside the pairs the parts give. */
+const LOOKALIKE: Record<string, string[]> = { 方: ['万'], 万: ['方'] }
+export const looksLike = (ch: string): string[] => LOOKALIKE[ch] ?? []
+
 /** Which of the options offered are confusions of the kanji asked: the pairs worth keeping in the log. */
 export const confused = (els: string[], ch: string) => new Set(confusions(ch).filter(x => els.includes(x.ch)).map(x => x.ch))
