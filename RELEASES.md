@@ -6,6 +6,16 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.7
+
+The Mandarin side, measured by how often characters are written.
+
+- The Chinese frequency order: scripts/build_zhfreq.py sums wordfreq's word weights per character (subtitles, web, news, books, Wikipedia), a character counted wherever it occurs, and writes src/data/zhfreq.json — the same measure as the Japanese freq, on the Chinese side, looked up under each card's simplified form (駅 as 驿). hanzi.ts exports ZORD, the characters most used first, and zRankOf.
+- The Mandarin frontier is a position in that order, not an HSK level: the level picked on the first screen says how many characters the learner has met, so HSK 3 stands the frontier at the 943rd most used character, and the answers and probes move it.
+- Each answer's likelihood is the joint chance the meaning was known in either language, so an answer that contradicts the Japanese estimate moves the frontier as much as one that agrees, and neither language is credited twice for the same character.
+- freq is divided by its total, so a share of what is known cannot pass one: the 中 share no longer reads 102% after a few correct answers.
+- wordfreq is named in the README's sources table for the Chinese frequency as well.
+
 ## 0.2.6
 
 the prior over two languages at once, the reading counted for each apart, and the word question's gate
