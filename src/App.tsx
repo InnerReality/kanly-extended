@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Progress } from './Progress'
+import { Move } from './Move'
 import { newSeed, save, type Store } from './srs'
 import { load } from './past'
 import type { Word } from './data'
@@ -18,7 +19,7 @@ import { track } from './track'
 import { applyUpdate } from './update'
 import { loadAutoSpeak, saveAutoSpeak } from './speech'
 
-type Tab = 'learn' | 'kanji' | 'graph' | 'reader' | 'kana' | 'about' | 'settings' | 'card' | 'try' | 'progress'
+type Tab = 'learn' | 'kanji' | 'graph' | 'reader' | 'kana' | 'about' | 'settings' | 'card' | 'try' | 'progress' | 'data'
 const TABS: Tab[] = ['learn', 'kanji', 'graph', 'reader', 'kana', 'about']
 /** Every screen of the app, for the drawer off the bar: the ones the bar shows and the ones it leaves out (progress,
  * settings, whose gear sits at the bar's right end). */
@@ -29,6 +30,7 @@ const SCREENS: { tab: Tab; label: string }[] = [
   { tab: 'reader', label: 'reader' },
   { tab: 'kana', label: 'kana' },
   { tab: 'progress', label: 'progress' },
+  { tab: 'data', label: 'data' },
   { tab: 'settings', label: 'settings' },
   { tab: 'about', label: 'about' },
 ]
@@ -118,10 +120,11 @@ export default function App() {
         {tab === 'graph' && <Graph store={store} open={open} />}
         {tab === 'reader' && <Reader store={store} open={open} />}
         {tab === 'kana' && <Kana />}
-        {tab === 'about' && <About store={store} open={open} />}
+        {tab === 'about' && <About open={open} />}
         {tab === 'card' && <Card key={hash} el={decodeURIComponent(hash.split('/')[1] ?? '日')} store={store} open={open} autoSpeak={autoSpeak} />}
         {tab === 'try' && <TrySentence key={hash} el={decodeURIComponent(hash.split('/')[1] ?? '学')} store={store} />}
-        {tab === 'progress' && <Progress store={store} />}
+        {tab === 'progress' && <Progress store={store} open={open} onReplace={setStore} />}
+        {tab === 'data' && <Move store={store} />}
         {tab === 'settings' && <Settings store={store} onReplace={setStore} autoSpeak={autoSpeak} setAutoSpeak={setAutoSpeak} />}
       </main>
       <TipLayer />

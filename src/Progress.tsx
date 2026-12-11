@@ -1,75 +1,172 @@
 import { useState } from 'react'
-import type { Store } from './srs'
-import { EXT, bringIn, canUndo, countsHere, deviceName, moves, noteExport, pack, undoImport, unpack, type Counts, type Pack } from './portable'
+import { KANJI } from './data'
+import { KanjiTip, mainReadings } from './Card'
+import { empty, type Aspect, type Store } from './srs'
+import { events, setEvents } from './track'
+import { countsHere, deviceName } from './portable'
+import { BEGINNER, Phi, byLevel, lam, levelOf, mu, reach, temp } from './levels'
+
+type Open = (el: string) => void
+type Cov = ReturnType<typeof reach>
 
 const n = (x: number) => x.toLocaleString('en')
-const said = (c: Counts) => `${n(c.cards)} kanji and parts, ${n(c.reviews)} reviews, ${n(c.kana)} kana, ${n(c.notes)} notes`
-const when = (t: number | string) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const r10 = (v: number) => Math.max(0, Math.round(v / 10) * 10)
 
-/** Save the progress here as a .kanly file, named with the day it was made, and give the same progress as text for
- * where a download is not allowed. The name is returned so the screen can say which file was saved and where to look
- * for it (task 20: a reinstall lost the data because the file's place was never said). */
-export function exportProgress(store: Store): { text: string; name: string } {
-  const { text, name, counts } = pack(store)
-  try {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }))
-    a.download = name
-    a.click()
-  } catch {}
-  noteExport(counts, name)
-  return { text, name }
+/* Both charts are drawn at their own size (400 px wide, never stretched: at a page's width the axis numbers were
+larger than the text) and say what they show on the axes, not in a key. */
+const W = 400, H = 214, P = { l: 38, r: 14, t: 24, b: 38 }
+const N = Object.keys(KANJI).length
+const x = (i: number) => P.l + (i / N) * (W - P.l - P.r)
+const y = (v: number) => H - P.b - v * (H - P.t - P.b)
+const at = (e: React.MouseEvent<SVGSVGElement>) => {
+  const r = e.currentTarget.getBoundingClientRect()
+  const i = Math.round(((e.clientX - r.left) * (W / r.width) - P.l) / (W - P.l - P.r) * N)
+  return i >= 0 && i <= N ? i : null
 }
 
-/** Moving progress: the progress here, export, import (a .kanly file, Kanly's own export, or pasted text) merged in or in
- * place of what is here, and every move made in this browser, the last import with an undo. */
-export function Progress({ store }: { store: Store }) {
-  const [text, setText] = useState<string | null>(null)
-  const [saved, setSaved] = useState<string | null>(null)   // the file just saved, and where to look for it
-  const [paste, setPaste] = useState(false)
-  const [found, setFound] = useState<{ p: Pack; name?: string } | null>(null)
-  const [bad, setBad] = useState('')
-  const [, redraw] = useState(0)
-  const look = (t: string, name?: string) => { const p = unpack(t); if (p) { setFound({ p, name }); setBad(''); setPaste(false) } else setBad('That is not a progress file.') }
-  const take = (how: 'merge' | 'replace') => { if (found) { bringIn(found.p, store, how, found.name); location.reload() } }
-  const undo = canUndo()
-  const list = [...moves()].reverse()
+function Axes({ yTicks, yTitle, xTitle }: { yTicks: number[]; yTitle: string; xTitle: string }) {
+  return (
+    <>
+      <text className="axis" x={0} y={11}>{yTitle}</text>
+      {yTicks.map(v => <g key={v}><line className="grid" x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} /><text className="axis" x={P.l - 6} y={y(v) + 4} textAnchor="end">{v * 100}%</text></g>)}
+      {[0, 500, 1000, 1500, 2000].map(i => <text key={i} className="axis" x={x(i)} y={H - P.b + 15} textAnchor="middle">{i}</text>)}
+      <text className="axis" x={(P.l + W - P.r) / 2} y={H - 4} textAnchor="middle">{xTitle}</text>
+    </>
+  )
+}
+
+/** Share of the kanji in running text written with the n most written kanji, n = 0 … 2136. */
+const COVER = Object.values(KANJI).map(k => k.freq).sort((a, b) => b - a).reduce<number[]>((acc, f) => [...acc, acc[acc.length - 1] + f], [0])
+/** How many of the most written kanji it takes to read that share of the kanji in text. */
+const need = (share: number) => COVER.findIndex(v => v >= share)
+/** What each share is called, beside its dot on the coverage chart: the meaning, and each reading by its language. */
+const SAY = { meaning: 'meaning', readingJp: 'Japanese reading', readingZh: 'Mandarin reading' }
+
+/** How much of the kanji in text can be read, by kanji learned; the learner where their own shares put them — once by
+ * the meanings known, and once for each reading, the Japanese and the Mandarin. */
+function CoverageChart({ cov }: { cov: Cov }) {
+  const [hover, setHover] = useState<number | null>(null)
+  const line = COVER.filter((_, i) => i % 4 === 0 || i === N).map((v, j, a) => `${j ? 'L' : 'M'}${x(j === a.length - 1 ? N : j * 4).toFixed(1)},${y(v).toFixed(1)}`).join('')
+  // the highest first, each label below the one above it so three do not sit on one another
+  const you = (['meaning', 'readingJp', 'readingZh'] as const).filter(a => cov[a] > 0.005).map(a => ({ a, v: cov[a], n: need(cov[a]) })).sort((p, q) => q.v - p.v)
+  const labelY: number[] = []
+  you.forEach((u, i) => labelY.push(Math.max(y(u.v) + (u.n > 1500 ? 16 : 14), i ? labelY[i - 1] + 13 : 0)))
+  return (
+    <figure className="chart">
+      <svg viewBox={`0 0 ${W} ${H}`} onMouseMove={e => setHover(at(e))} onMouseLeave={() => setHover(null)} role="img"
+        aria-label="Share of the kanji in text you can read, against the number of kanji learned, most written first">
+        <Axes yTicks={[0, .25, .5, .75, 1]} yTitle="kanji in text you can read" xTitle="kanji learned, most written first" />
+        <path className="line s1" d={line} />
+        {you.map((u, i) => (
+          <g key={u.a}>
+            <line className="you-line" x1={x(u.n)} x2={x(u.n)} y1={y(u.v)} y2={H - P.b} />
+            <circle className="you-dot" cx={x(u.n)} cy={y(u.v)} r={5} />
+            <text className="dlabel" x={x(u.n) + (u.n > 1500 ? -9 : 9)} y={labelY[i]} textAnchor={u.n > 1500 ? 'end' : 'start'}>{SAY[u.a]} {Math.round(u.v * 100)}%</text>
+          </g>
+        ))}
+        {hover !== null && <g><line className="cross" x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} /><circle className="pt s1" cx={x(hover)} cy={y(COVER[hover])} r={4} /></g>}
+      </svg>
+      {hover !== null && <div className="tip" style={{ left: `${(x(hover) / W) * 100}%` }}><b>{hover} kanji</b><span>{(COVER[hover] * 100).toFixed(1)}% of the kanji in text</span></div>}
+    </figure>
+  )
+}
+
+/** The edges worth telling apart: of meaning and of reading where one is ahead by ten kanji or more, else the one of both. */
+const edges = (store: Store): { of?: Aspect; name: string; mu: number }[] =>
+  Math.abs(mu(store, 'm') - mu(store, 'r')) < 10 ? [{ name: 'you', mu: mu(store) }]
+    : ([['m', 'meaning'], ['r', 'reading']] as const).map(([of, name]) => ({ of, name, mu: mu(store, of) })).sort((a, b) => b.mu - a.mu)
+
+/** The chance of knowing a kanji against how hard it is: the estimate fitted to the learner's quiz answers, and the
+ * answers. Where the meanings are ahead of the readings, or the other way, one curve for each: the reading's dashed,
+ * its answers hollow. */
+function LevelChart({ store }: { store: Store }) {
+  const [hover, setHover] = useState<number | null>(null)
+  const BY_LEVEL = byLevel(lam(store))
+  const t = temp(store), es = edges(store)
+  const p = (m: number, r: number) => Phi((m - r) / t)
+  const curve = (m: number) => Array.from({ length: N / 20 + 1 }, (_, i) => Math.min(N, i * 20)).map((r, j) => `${j ? 'L' : 'M'}${x(r).toFixed(1)},${y(p(m, r)).toFixed(1)}`).join('')
+  // the answers by hundreds of kanji: the share right, a larger dot for more answers; one saved as right or wrong for both counts as that for each
+  const right = (a: NonNullable<Store['answers']>[number], of?: Aspect) => of === 'm' ? a[1] : of === 'r' ? a[2] ?? a[1] : a[1] && (a[2] ?? 1)
+  const dots = (of?: Aspect) => {
+    const bins = new Map<number, [number, number]>()
+    for (const a of store.answers ?? []) {
+      const b = Math.floor(levelOf(a[0], lam(store)) / 100)
+      const [k, c] = bins.get(b) ?? [0, 0]
+      bins.set(b, [k + right(a, of), c + 1])
+    }
+    return [...bins]
+  }
+  const at50 = es.map(e => x(Math.max(0, Math.min(N, e.mu))))
+  return (
+    <figure className="chart">
+      <svg viewBox={`0 0 ${W} ${H}`} onMouseMove={e => setHover(at(e))} onMouseLeave={() => setHover(null)} role="img"
+        aria-label="Chance that you know a kanji, for kanji from the easiest to the hardest">
+        <Axes yTicks={[0, .5, 1]} yTitle="chance you know it" xTitle="kanji, easiest to hardest" />
+        {es.map((e, i) => (
+          <g key={e.name} className={e.of === 'r' ? 'reading' : ''}>
+            <path className="line s1" d={curve(e.mu)} />
+            <line className="you-line" x1={at50[i]} x2={at50[i]} y1={y(.5)} y2={H - P.b} />
+            {/* the label of the lower edge gives way where the two are close */}
+            <text className="dlabel" x={at50[i] + (e.mu > 1500 ? -9 : 9)} y={y(.5) + (i && Math.abs(at50[0] - at50[1]) < 130 ? 18 : 4)} textAnchor={e.mu > 1500 ? 'end' : 'start'}>{e.name}: about {r10(e.mu)}</text>
+            {dots(e.of).map(([b, [k, c]]) => <circle key={b} className="you-dot" cx={x(b * 100 + 50)} cy={y(k / c)} r={Math.min(7, 2.5 + Math.sqrt(c))} />)}
+          </g>
+        ))}
+        {hover !== null && <g><line className="cross" x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} />{es.map(e => <circle key={e.name} className="pt s1" cx={x(hover)} cy={y(p(e.mu, hover))} r={4} />)}</g>}
+      </svg>
+      {hover !== null && hover < N && (
+        <div className="tip" style={{ left: `${(x(hover) / W) * 100}%` }}>
+          <span className="jp">{BY_LEVEL.slice(Math.max(0, hover - 3), hover + 4).join('')}</span>
+          <span>{es.length > 1 ? es.map(e => `${e.name} ${Math.round(p(e.mu, hover) * 100)}%`).join(', ') + ' that you know' : `${Math.round(p(es[0].mu, hover) * 100)}% that you know them`}</span>
+        </div>
+      )}
+    </figure>
+  )
+}
+
+/** A kanji as a button, its card opening from it: the kanji around the learner's edge. */
+const Kanji = ({ s, open }: { s: string[]; open: Open }) =>
+  <>{s.map(c => <button key={c} className="kbtn" onClick={() => open(c)}><KanjiTip c={c} reading={mainReadings(c)} /></button>)}</>
+
+/** The progress here, and the two charts that say it: how much of the kanji in text can be read, and the chance of
+ * knowing each kanji. What is kept here is said once, on this page (task 31: the settings' progress row was the same
+ * figures); export, import and history are a tab of their own (Move.tsx). */
+export function Progress({ store, open, onReplace }: { store: Store; open: Open; onReplace: (s: Store) => void }) {
+  const cov = reach(store)
+  const m = Math.round(mu(store))
+  const placed = mu(store) > BEGINNER && m >= 10
+  const edge = Math.min(N - 5, Math.max(5, m)), es = edges(store)
+  const here = countsHere(store)
+  const read = <p>Of the kanji in text you know the meaning of {Math.round(cov.meaning * 100)}%, its Japanese reading of {Math.round(cov.readingJp * 100)}%{(store.zh ? <> and its Mandarin reading of {Math.round(cov.readingZh * 100)}%</> : null)}. Half of it is the {need(.5)} most written kanji, 90% the {need(.9)} most written.</p>
   return (
     <div className="progress-page">
       <h2>Progress</h2>
-      <p className="here">On this device ({deviceName()}): {said(countsHere(store))}. It is kept in this browser only.</p>
+      <p className="here">On this device ({deviceName()}): <a href="#kanji/seen">{n(here.cards)} kanji and parts seen</a>, {n(here.reviews)} reviews, {n(here.kana)} kana, {n(here.notes)} notes, {n(events().length)} answers and clicks. Kept in this browser only.</p>
       <div className="acts">
-        <button onClick={() => { const { text, name } = exportProgress(store); setText(text); setSaved(name); setPaste(false); redraw(x => x + 1) }}>export</button>
-        <label>import<input type="file" accept={EXT + ',.json,application/json'} hidden onChange={e => { const f = e.target.files?.[0]; f?.text().then(t => look(t, f.name)); e.target.value = '' }} /></label>
-        <button onClick={() => { setPaste(!paste); setText(null); setSaved(null) }}>paste</button>
+        <a href="#data">export, import and history</a>
+        <button className="bad" onClick={() => { if (confirm('Forget all progress?')) { onReplace(empty()); setEvents([]) } }}>reset</button>
       </div>
-      {text !== null && <div className="box"><p className="said">{saved ? <>Saved as <b>{saved}</b>, in the folder the browser downloads to — on Android the Downloads folder (in Chrome, the ⋮ menu, then Downloads), on a computer the browser's download folder, wherever it is set. Keep it: reinstalling the app leaves this browser's progress behind, and the file brings it back.</> : null} The same progress as text, to copy into "paste" on the other device:</p>
-        <textarea className="moved" readOnly value={text} onFocus={e => e.currentTarget.select()} rows={4} /></div>}
-      {paste && <div className="box"><p className="said">Paste the text exported on the other device:</p>
-        <textarea className="moved" rows={4} onChange={e => { const v = e.currentTarget.value.trim(); if (v.endsWith('}')) look(v) }} /></div>}
-      {bad && <p className="said bad">{bad}</p>}
-      {found && <div className="box found">
-        <p><b>{found.name ?? 'Pasted progress'}</b></p>
-        <p className="said">{found.p.made ? `Made on ${found.p.device}, ${when(found.p.made)}` : 'An export from an earlier version'}: {said(found.p.counts)}.</p>
-        <p className="said">Merge keeps everything from both: each kanji as it was last asked, every review once, this device's own settings. Replace puts the file's progress in place of what is here. Either can be undone below.</p>
-        <div className="acts">
-          <button onClick={() => take('merge')}>merge into this</button>
-          <button className="bad" onClick={() => take('replace')}>replace this</button>
-          <button onClick={() => setFound(null)}>cancel</button>
+
+      {placed ? (
+        <div className="cols">
+          <section>
+            <h2>What you can read</h2>
+            <CoverageChart cov={cov} />
+            {read}
+          </section>
+          <section>
+            <h2>Your level</h2>
+            <LevelChart store={store} />
+            <p>About {es.length > 1 ? `${r10(es[0].mu)} kanji by ${es[0].name} and ${r10(es[1].mu)} by ${es[1].name}` : `${r10(m)} kanji`}, from your quiz answers{(store.answers ?? []).length > 0 && ' (the dots)'}.
+              Around {es.length > 1 ? `the ${r10(m)}th` : 'it'}: <span className="edge jp"><Kanji s={byLevel(lam(store)).slice(edge - 5, edge + 5)} open={open} /></span></p>
+          </section>
         </div>
-      </div>}
-      <h3 className="sec">History</h3>
-      {!list.length && <p className="said">No exports or imports in this browser yet.</p>}
-      <ul className="moves">
-        {list.map(m => <li key={m.t} className={m.undone ? 'undone' : ''}>
-          <span className="t">{when(m.t)}</span>
-          <span className="what">{m.kind === 'export'
-            ? <>Exported {m.name ? <i>{m.name}</i> : 'a file'} from {m.device}</>
-            : <>Imported {m.name ? <i>{m.name}</i> : 'pasted progress'}{m.made ? `, made on ${m.from}, ${when(m.made)}` : ''}, {m.how === 'merge' ? 'merged in' : 'in place of what was here'}{m.undone ? ' (undone)' : ''}</>}
-            <span className="said"> {said(m.counts)}</span></span>
-          {undo?.t === m.t && <button className="undo" onClick={() => { undoImport(); location.reload() }}>undo</button>}
-        </li>)}
-      </ul>
+      ) : (
+        // no level to draw yet: the one chart, with its text beside it
+        <>
+          <h2>What you can read</h2>
+          <div className="cols"><CoverageChart cov={cov} />{read}</div>
+        </>
+      )}
     </div>
   )
 }

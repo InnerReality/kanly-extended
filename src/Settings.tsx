@@ -1,5 +1,5 @@
-import { MEANING, empty, type Store } from './srs'
-import { events, setEvents, track } from './track'
+import { MEANING, type Store } from './srs'
+import { track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, HSK, LEVELS, T, interval, known, startAt, zStart } from './levels'
@@ -73,7 +73,8 @@ function Levels({ set, setZh, close, begin }: { set: number; setZh: number; clos
 
 /** One grid: what is set, in a column of grey labels that end where the controls begin; the controls, all starting on
  * one line and the dropdowns and sliders of one width; and after a control, in grey, what it is set to in words.
- * Three groups with space between: how the app looks and sounds, what is asked, and the progress kept. */
+ * Two groups with space between: how the app looks and sounds, and what is asked; the progress kept is on the progress
+ * tab and its moving between devices on the data tab (task 31). */
 export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store: Store; onReplace: (s: Store) => void; autoSpeak: boolean; setAutoSpeak: (on: boolean) => void }) {
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [pace, setPace] = useState(loadPace)
@@ -158,16 +159,13 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
         <span className="said">meaning {Math.round(care * 100)}%, reading {100 - Math.round(care * 100)}%</span>
       </span>
 
+      {/* the progress kept here is not said twice: it is on the progress tab, with its charts, and moving it between
+          devices is the data tab (task 31) */}
       <span className="l gap">Progress</span>
-      <span className="c gap"><span><a href="#kanji/seen">{Object.keys(store.cards).length} kanji and parts seen</a><span className="said">, {store.log.length} reviews, {events().length} answers and clicks</span></span></span>
-      <span className="l">Saved</span>
-      <span className="c">
-        <span className="said">on this device only, in this browser; to move it to another, export a .kanly file here and import it there</span>
-      </span>
+      <span className="c gap"><a href="#progress">what is kept here</a><span className="said">, in this browser only</span></span>
       <span className="l" />
       <span className="c acts">
-        <a href="#progress">export, import and history</a>
-        <button className="bad" onClick={() => { if (confirm('Forget all progress?')) { onReplace(empty()); setEvents([]) } }}>reset</button>
+        <a href="#data">export, import and history</a>
       </span>
     </div>
   )

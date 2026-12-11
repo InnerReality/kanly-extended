@@ -824,6 +824,11 @@ textarea.moved { width: 100%; max-width: 460px; font: 11px ui-monospace, monospa
 .progress-page { max-width: 640px; margin: 24px auto; font: 15px/1.5 system-ui, sans-serif; }
 .progress-page h2 { font-size: 22px; margin: 0 0 6px; }
 .progress-page .here { color: var(--muted); margin: 0 0 14px; }
+/* the two charts of the progress page, one under the other at their own 400 px, each with its text beside it */
+.progress-page .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 26px; align-items: start; }
+.progress-page .cols h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }  /* the chart's own name, as on the about tab */
+.progress-page .cols > section > .chart { margin: 6px 0 8px; max-width: 400px; }
+.progress-page .cols > section > p { margin: 0; color: var(--muted); font-size: 13px; max-width: 400px; }
 .progress-page .acts { display: flex; gap: 20px; margin: 8px 0; }
 .progress-page .acts > * { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); background: none; border: 0; padding: 0; font: inherit; color: inherit; }
 .progress-page .acts .bad, .progress-page .bad { color: var(--accent); }
