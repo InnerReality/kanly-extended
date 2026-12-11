@@ -6,6 +6,29 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.6
+
+the prior over two languages at once, the reading counted for each apart, and the word question's gate
+
+- The meaning of a kanji known is now the join of two priors — the Japanese course level and the Chinese HSK level —
+  p(known) = 1 − (1 − p_jp)(1 − p_cn), so a learner who knows Chinese is no longer overestimated by the Japanese one.
+- The Chinese prior stands on HSK levels, not on frequency ranks: the two disagree (264 of the 943 most used characters
+  stand above HSK 3), and a character outside the lists is never credited, while one half a level above is met in the
+  words of the level below.
+- The update is a grid over the Chinese edge (0…10 in quarter levels), fitted rather than iterated: the Japanese
+  posterior given the Chinese edge, then the Chinese edge given the Japanese meaning estimate, each answer weighted by
+  how much the other prior does not explain it, so neither language is credited twice.
+- A Japanese reading is never lifted by Chinese knowledge; the reading of each language is counted apart, the Mandarin
+  one from the card's own memory of the pinyin once it has been asked.
+- The speaker figure in the bar carries the two readings beside it, each with its language symbol (日, 中) and its own
+  tooltip; the About coverage chart marks the meaning, the Japanese reading and the Mandarin reading.
+- The probes test the two priors alternately — an odd sample of Chinese, an even of Japanese — and a Chinese probe
+  makes no card: it moves the Chinese edge instead of teaching a kanji.
+- A kanji is asked through a word when its meaning's memory has reached a day, where the whole card had to be day-old;
+  a reading answered wrong at the card's last question goes back to the kanji itself, and word questions are more of
+  the stream than they were.
+- A sentence stands where a word would have stood, so the sentence quiz is asked more often than it was.
+
 ## 0.2.5
 
 which script is asked — Japanese only, Chinese only, or both — the kanji read inside one of its own words, and the script's rows kept off the card
