@@ -102,7 +102,10 @@ export function WordPairs({ el, jp, limit, more, toggle }: { el: string; jp: Wor
   const h = HANZI[el]
   const [moreZh, setMoreZh] = useState(false)
   const chars = h ? [...new Set([el, h.t, h.s])] : [el]
-  const zw = h ? (moreZh ? h.zw : h.zw.slice(0, 5)) : []
+  // the same traditional form can stand twice in the words (地方 for 方, 分子 for 分), each with another reading or
+  // gloss; one row each, the first kept, since a row is keyed by the word and two of one key are a warning in React
+  const all = h ? h.zw.filter((w, i, a) => a.findIndex(x => x.t === w.t) === i) : []
+  const zw = moreZh ? all : all.slice(0, 5)
   const Zh = ({ w }: { w: NonNullable<typeof h>['zw'][number] }) => <button className="pw zh" onClick={() => speakZh(w.t)} title={w.s !== w.t ? 'simplified ' + w.s : undefined}>
     <ruby><Mark text={w.t} chars={chars} /><rt>{w.p}</rt></ruby></button>
   // a Japanese word's reading in romaji stands in its title where the setting allows it (prefs.ts, loadRomaji)
