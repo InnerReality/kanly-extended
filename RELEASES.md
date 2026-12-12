@@ -6,6 +6,15 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.13
+
+Version 0.2.13 — the .apk build's lockfile, regenerated.
+
+- The run for 0.2.12 failed at "pnpm install --frozen-lockfile": the lockfile had been regenerated with pnpm 9, which
+  dropped the packageManagerDependencies and the @pnpm/exe entries pnpm 12 expects.
+- Regenerated with pnpm 12.14.0, so @capacitor/filesystem is recorded against @capacitor/core 8.6.3 and the lockfile
+  passes --frozen-lockfile; the export to the Documents folder and the copy button are unchanged.
+
 ## 0.2.12
 
 Version 0.2.12 — the export writes where it outlives the app, and its text can be copied.
