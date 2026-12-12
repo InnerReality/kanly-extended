@@ -6,6 +6,19 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.12
+
+Version 0.2.12 — the export writes where it outlives the app, and its text can be copied.
+
+- On the installed app the export writes the .kanly to the public Documents folder with @capacitor/filesystem, outside
+  the app's own storage, so uninstalling the app leaves the file behind; a browser still downloads it to its download
+  folder.
+- A copy button puts the same progress text on the clipboard. When the clipboard is refused, or left unanswered the way
+  an app WebView does, the text is selected after three seconds so it can be copied by hand, and the tab says so.
+- What an export leaves behind is said as it is: the tab no longer claims a reinstall leaves the browser's progress
+  behind, which an uninstall does not, and says the download may not appear inside the app.
+- pnpm-lock.yaml carries the new dependency, so the workflow's pnpm install --frozen-lockfile still matches.
+
 ## 0.2.11
 
 Version 0.2.11 — the Chinese level can be set again, the tasks 31, 32 and 33 done, and the probe's band widened.
