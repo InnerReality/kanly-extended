@@ -6,6 +6,13 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.14
+
+- each kanji of a Chinese word opens its own card: the word looks like a word but clicks like kanji, so clicking one kanji no longer lights the whole word before its description opens
+- a kanji opened from a Chinese word says the Mandarin, not the Japanese; the word's own reading still says the whole word when clicked
+- a Traditional/Simplified toggle for the Chinese word and sentence quiz: traditional, simplified, or each question at random, chosen in Settings
+- simplified kanji stand on their traditional card, so a simplified question still opens the right description
+
 ## 0.2.13
 
 Version 0.2.13 — the .apk build's lockfile, regenerated.
