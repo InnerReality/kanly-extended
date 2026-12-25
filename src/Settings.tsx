@@ -3,7 +3,7 @@ import { track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, HSK, LEVELS, T, interval, known, startAt, zStart } from './levels'
-import { applyKana, loadKana, loadPace, loadPractice, loadRomaji, savePace, savePractice, saveRomaji } from './prefs'
+import { applyKana, loadKana, loadPace, loadPractice, loadRomaji, loadScript, savePace, savePractice, saveRomaji, saveScript, SCRIPTS, type Script } from './prefs'
 import { LANGS, lang, saveLang, type Lang } from './lang'
 import { explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
@@ -81,6 +81,7 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
   const [kana, setKana] = useState(loadKana)
   const [rom, setRom] = useState(loadRomaji)
   const [practice, setPractice] = useState(loadPractice)
+  const [script, setScript] = useState<Script>(loadScript)
   const [l, setL] = useState<Lang>(() => lang())
   /** Another starting level, in either language: logged when it is another than the one set. The answers have moved
    * both frontiers, and setting a level says where belief starts again, so the fitted Chinese edge is dropped with it. */
@@ -133,6 +134,13 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
       <span className="c">
         <span className="run">{LANGS.map(x => <button key={x.l} className={'link' + (l === x.l ? ' on' : '')} onClick={() => { setL(x.l); saveLang(x.l); track('lang', { l: x.l, in: 'settings' }) }}>{x.label}</button>)}</span>
         <span className="said">{LANGS.find(x => x.l === l)!.said}</span>
+      </span>
+      {/* which Chinese script a word or sentence question stands in: traditional, simplified, or each question at
+          random (task 35). The reading, the pinyin and the meaning are the same in either. */}
+      <span className="l">Chinese script</span>
+      <span className="c">
+        <span className="run">{SCRIPTS.map(x => <button key={x.s} className={'link' + (script === x.s ? ' on' : '')} onClick={() => { setScript(x.s); saveScript(x.s); track('script', { s: x.s, in: 'settings' }) }}>{x.label}</button>)}</span>
+        <span className="said">{SCRIPTS.find(x => x.s === script)!.said}</span>
       </span>
       <span className="l">Read aloud</span>
       <span className="c">

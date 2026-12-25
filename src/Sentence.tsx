@@ -4,7 +4,7 @@ import { HANZI, LINES, TATOEBA, sayLine, type Line, type ZhWord } from './hanzi'
 import { KANJI } from './data'
 import type { Store } from './srs'
 import { knows } from './Card'
-import { loadRomaji } from './prefs'
+import { loadRomaji, scriptNow } from './prefs'
 import { lang, ofLine } from './lang'
 
 const HAN = /[㐀-鿿]/
@@ -97,12 +97,17 @@ function JpText({ l, store, el }: { l: Line; store: Store; el: string }) {
 export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string; store: Store; onDone: (right: boolean) => void }) {
   const l = LINES[id]
   const opts = useMemo(() => shuffle([l.en, ...others(id)]), [id])
+  // the script this question stands in (task 35): traditional, simplified, or each line at random. A Chinese line
+  // prints simplified with a traditional form beside it where the course has one; the reading and the meaning are
+  // the same in either.
+  const script = useMemo(() => scriptNow(), [id])
+  const text = l.c === 'cn' ? (script === 'simpl' ? l.text : l.trad ?? l.text) : l.text
   const [picked, setPicked] = useState<string | null>(null)
   const [unsure, setUnsure] = useState(false)
   const [help, setHelp] = useState(false)
   const played = useRef(false)
   useEffect(() => { if (!played.current && (l.a || l.tb)) { played.current = true; sayLine(l) } }, [id])
-  const unknown = [...textOf(l)].some(c => HAN.test(c) && !isKnown(store, c))
+  const unknown = [...text].some(c => HAN.test(c) && !isKnown(store, c))
   const pick = (o: string) => { if (!picked) setPicked(o) }
   /** Not sure: the line it says is marked and heard, and goes on as a miss — the kanji's own question follows, and
    * that answer is the one that counts, as in the pronunciation quizzes. */
@@ -137,7 +142,7 @@ export function SentenceQuiz({ id, el, store, onDone }: { id: string; el: string
     <div className="quiz sentence-quiz">
       <div className={'sprompt ' + l.c}>
         <button className="play" onClick={() => sayLine(l)} aria-label="play again">▶</button>
-        <span className="stext">{l.c === 'jp' ? <JpText l={l} store={store} el={el} /> : [...textOf(l)].map((c, i) => <span key={i} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : ''}>{c}</span>)}</span>
+        <span className="stext">{l.c === 'jp' ? <JpText l={l} store={store} el={el} /> : [...text].map((c, i) => <span key={i} className={HAN.test(c) && !isKnown(store, c) ? 'unk' : ''}>{c}</span>)}</span>
       </div>
       {!miss && said && (help || (l.c === 'cn' && unknown)) && <p className="srd">{said}</p>}
       {(help || miss) && compText && <p className="srd comp">{compText}</p>}

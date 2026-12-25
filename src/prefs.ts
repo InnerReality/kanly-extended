@@ -32,3 +32,20 @@ export const savePractice = (on: boolean) => { try { on ? localStorage.removeIte
 const ROM = 'kanly/romaji'
 export const loadRomaji = (): boolean => { try { const v = localStorage.getItem(ROM); return v === null ? !kanaKnown() : v === '1' } catch { return true } }
 export const saveRomaji = (on: boolean) => { try { localStorage.setItem(ROM, on ? '1' : '0') } catch {} }
+
+/** Which Chinese script a word or sentence question asks in: traditional, simplified, or each question at random
+ * (task 35). Kept in this browser (kanly/script). The data is keyed by the traditional form (hanzi.ts); a simplified
+ * question shows the simplified form and stands on the same card (CARD_OF). Sentences print simplified with a
+ * traditional form beside them where the course has one (Sentence.tsx, textOf). */
+const SCRIPT = 'kanly/script'
+export type Script = 'trad' | 'simpl' | 'rand'
+export const loadScript = (): Script => { try { const v = localStorage.getItem(SCRIPT); return v === 'simpl' || v === 'rand' ? v : 'trad' } catch { return 'trad' } }
+export const saveScript = (s: Script) => { try { s === 'trad' ? localStorage.removeItem(SCRIPT) : localStorage.setItem(SCRIPT, s) } catch {} }
+/** The script a question asks in now: 'rand' picks traditional or simplified at random for each question (task 35). */
+export const scriptNow = (): Script => { const s = loadScript(); return s === 'rand' ? (Math.random() < 0.5 ? 'trad' : 'simpl') : s }
+/** The three, in the order they are offered (Settings.tsx). */
+export const SCRIPTS: { s: Script; label: string; said: string }[] = [
+  { s: 'trad', label: 'traditional', said: 'Chinese words and sentences in traditional characters' },
+  { s: 'simpl', label: 'simplified', said: 'Chinese words and sentences in simplified characters' },
+  { s: 'rand', label: 'random', said: 'each question picks traditional or simplified at random' },
+]

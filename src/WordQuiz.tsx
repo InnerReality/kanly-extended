@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Word } from './data'
 import type { Card as SrsCard } from './srs'
 import { isKanji } from './data'
@@ -7,6 +7,7 @@ import { track } from './track'
 import { entries, glosses, meant, readAs } from './words'
 import { CARD_OF, HANZI, speakZh, type ZhWord } from './hanzi'
 import { readsPinyin } from './pinyin'
+import { scriptNow } from './prefs'
 import type { Open } from './Card'
 
 /** The characters of a word, each one its own clickable unit (task 34): the word looks like a word — one ruby, its
@@ -156,6 +157,9 @@ export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: strin
   const t0 = useRef(Date.now())
   const passed = !!res && res.reading && res.meaning
   const same = (HANZI[el]?.zw ?? []).filter(x => x.t === w.t)  // 女人 nǚrén and nǚren: either is right
+  // the script this question stands in (task 35): traditional, simplified, or each word at random
+  const script = useMemo(() => scriptNow(), [w.t])
+  const asked = script === 'simpl' ? w.s : w.t
   /** Not sure: the word stands in the fields as its card has it, its pinyin and gloss, and heard aloud; it goes on as
    * a miss, and nothing of it is marked right or wrong. */
   const unsure = () => {
@@ -198,7 +202,7 @@ export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: strin
   const mark = (ok: boolean | undefined) => res?.unsure ? undefined : ok
   return (
     <form className={'quiz word-quiz' + (res ? ' answered' : '')} onSubmit={e => { e.preventDefault(); if (!res) check() }}>
-      <div className="prompt word" style={{ '--n': [...w.t].length } as React.CSSProperties}>{w.t}</div>
+      <div className="prompt word" style={{ '--n': [...asked].length } as React.CSSProperties}>{asked}</div>
       <p className="sub">How is it read in Mandarin, and what does it mean?</p>
       <div className="choices">
         <input className={field(mark(res?.reading))} value={reading} onChange={e => setReading(e.target.value)} readOnly={!!res} autoFocus
@@ -214,13 +218,15 @@ export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: strin
       </div>
       {res && <ul className="pairs asked">
         <li className="phead"><span>Chinese</span><span>Japanese</span><span /></li>
-        {same.map(x => <li key={x.p}>
+        {same.map(x => { const form = script === 'simpl' ? x.s : x.t
+          return <li key={x.p}>
           {/* each kanji opens its own card in the language asked (task 34): the Chinese word's kanji says the
-              Mandarin, its Japanese word beside it says the Japanese; each word's reading says the word */}
-          <span className="pw zh"><ruby><Chars text={x.t} open={open} say="zh" /><rt className="say" title={`say ${x.t}`} onClick={() => speakZh(x.t)}>{x.p}</rt></ruby></span>
+              Mandarin, its Japanese word beside it says the Japanese; each word's reading says the word. The word
+              stands in the script the question asks (task 35), the other form tagged beside it. */}
+          <span className="pw zh"><ruby><Chars text={form} open={open} say="zh" /><rt className="say" title={`say ${x.t}`} onClick={() => speakZh(x.t)}>{x.p}</rt></ruby></span>
           {x.jp ? <span className="pw"><ruby><Chars text={x.jp} open={open} /><rt className="say" title={`say ${x.jp}`} onClick={() => speak(x.jr!)}>{x.jr}</rt></ruby></span> : <span className="pnone" />}
-          <span className="wg">{x.g}{x.s !== x.t && <span className="tag">simplified {x.s}</span>}{res.reading && !res.tones && <span className="tag diff">tones not typed</span>}</span>
-        </li>)}
+          <span className="wg">{x.g}{x.s !== x.t && <span className="tag">{script === 'simpl' ? 'traditional ' + x.t : 'simplified ' + x.s}</span>}{res.reading && !res.tones && <span className="tag diff">tones not typed</span>}</span>
+        </li> })}
       </ul>}
       <div className="grade">
         {!res ? <>
