@@ -1,6 +1,7 @@
 .aider*
 TASKS.md
 TASK-UPDATE.md
+LOGS.md
 dist/
 node_modules/
 package-lock.json

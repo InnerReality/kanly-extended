@@ -14,7 +14,10 @@ import { notes, setNote } from './notes'
 import { loadRomaji } from './prefs'
 import { Animated, Strokes } from './Strokes'
 
-type Open = (el: string) => void
+/** Opens a kanji's card wherever it is shown: the word it was clicked in (one clicked in the reader, shown on top),
+ * and the language the card should say it in when revealed — the Mandarin of a Chinese word's kanji, the Japanese of
+ * a Japanese one (task 34). A component that only needs the kanji keeps the narrower (el: string) => void. */
+export type Open = (el: string, word?: Word, say?: 'jp' | 'zh') => void
 
 export const STROKES = new Set(['丿', '丨', '丶', '亅', '乙', '㇒', '㇏', '乚'])
 

@@ -43,8 +43,9 @@ export default function App() {
   useEffect(() => { track('tab', { tab }); setPeek([]); applyUpdate() }, [tab])
   const [hash, setHash] = useState(location.hash)
   // the cards opened in the drawer, one from another, the last on show; word: the word a card was opened for (one
-  // clicked in the reader), shown on top of it
-  const [peek, setPeek] = useState<{ el: string; word?: Word }[]>([])
+  // clicked in the reader), shown on top of it; say: the language the card says it in when revealed (a Chinese word's
+  // kanji says the Mandarin, task 34)
+  const [peek, setPeek] = useState<{ el: string; word?: Word; say?: 'jp' | 'zh' }[]>([])
   const [menu, setMenu] = useState(false)  // the drawer of every screen, off the bar
   const [now, setNow] = useState(Date.now())
   const [autoSpeak, setAutoSpeak] = useState(loadAutoSpeak)
@@ -69,7 +70,7 @@ export default function App() {
     return () => removeEventListener('keydown', esc)
   }, [])
 
-  const open = (el: string, word?: Word) => { hideTip(); track('open', { el, tab, ...(word && { word: word.w }) }); setPeek(p => p[p.length - 1]?.el === el ? p : [...p, { el, word }]) }
+  const open = (el: string, word?: Word, say?: 'jp' | 'zh') => { hideTip(); track('open', { el, tab, ...(word && { word: word.w }), ...(say && { say }) }); setPeek(p => p[p.length - 1]?.el === el ? p : [...p, { el, word, say }]) }
 
   const top = peek[peek.length - 1]
   const can = reach(store, now), pct = { meaning: Math.round(can.meaning * 100), jp: Math.round(can.readingJp * 100), zh: Math.round(can.readingZh * 100) }
@@ -145,7 +146,7 @@ export default function App() {
               <span className="trail">{peek.map(p => p.el).join(' › ')}</span>
               <button onClick={() => setPeek([])}>close</button>
             </div>
-            <Card key={top.el} el={top.el} word={top.word} store={store} open={open} autoSpeak={autoSpeak} />
+            <Card key={top.el} el={top.el} word={top.word} store={store} open={open} autoSpeak={autoSpeak} say={top.say} />
           </aside>
         </div>
       )}

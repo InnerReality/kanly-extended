@@ -784,11 +784,12 @@ main:has(> .graph-wrap) { max-width: none; }
 .pairs { list-style: none; padding: 0; margin: 0 0 6px; display: grid; grid-template-columns: auto auto 1fr; column-gap: 22px; align-items: baseline; }
 .pairs li { display: contents; }
 .pairs li.phead > span { font-size: 12px; color: var(--muted); }
-.pairs .pw { font: 22px/2.1 var(--jp); text-align: left; white-space: nowrap; cursor: pointer; }
+.pairs .pw { font: 22px/2.1 var(--jp); text-align: left; white-space: nowrap; }
+.pairs button.pw { cursor: pointer; }
 .pairs .pw.zh { font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', var(--jp); }
 .pairs rt { font-size: 10px; color: var(--muted); font-family: system-ui, sans-serif; }
 .pairs .pw:not(.zh) rt { font-family: var(--jp); }
-@media (hover: hover) { .pairs .pw:hover { opacity: .75; } }
+@media (hover: hover) { .pairs button.pw:hover { opacity: .75; } }
 .pairs .wg { display: block; -webkit-line-clamp: unset; }
 .pairs .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; margin-left: 4px; }
 /* the answer of a word in a word question, in the one template either language uses (.pairs.asked, task 33): its
@@ -797,6 +798,14 @@ main:has(> .graph-wrap) { max-width: none; }
 /* the word asked stands a little larger, in either language's answer, so both look the same (task 33) */
 .pairs.asked .pw { font-size: 26px; }
 .pairs.asked rt { font-size: 12px; }
+/* the answer's word looks like a word but clicks like kanji (task 34): each kanji is its own button opening its card,
+   the reading itself says the word when clicked. No whole-word highlight — the button the word used to be lit up
+   before a kanji's card opened, which read as the word being chosen. */
+.pairs.asked .pw .to { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.pairs.asked .pw .to:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+@media (hover: hover) { .pairs.asked .pw .to:hover { color: var(--accent); } }
+.pairs.asked rt.say { cursor: pointer; }
+@media (hover: hover) { .pairs.asked rt.say:hover { color: var(--accent); } }
 .pairs .tag.same { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
 .pairs .tag.diff { color: var(--kun); background: color-mix(in srgb, var(--kun) 14%, transparent); }
 .pairs .lit { color: var(--muted); }

@@ -5,16 +5,25 @@ import { isKanji } from './data'
 import { speak } from './speech'
 import { track } from './track'
 import { entries, glosses, meant, readAs } from './words'
-import { HANZI, speakZh, type ZhWord } from './hanzi'
+import { CARD_OF, HANZI, speakZh, type ZhWord } from './hanzi'
 import { readsPinyin } from './pinyin'
+import type { Open } from './Card'
 
-/** The characters of a word, each one opening its own card when it is clicked (task 32, task 33): a kanji inside a
- * word stands on its own and its description is reached from here, the way the kanji of a Japanese word on a card
- * are (Card.tsx, WordRow). Kana, and a kanji with no card of its own, stay plain. */
-function Chars({ text, open }: { text: string; open?: (el: string) => void }) {
-  return [...text].map((c, i) => open && isKanji(c)
-    ? <span key={i} className="to" onClick={e => { e.stopPropagation(); open(c) }}>{c}</span>
-    : <span key={i}>{c}</span>)
+/** The characters of a word, each one its own clickable unit (task 34): the word looks like a word — one ruby, its
+ * reading over it — but clicks like kanji, each character opening its own card, the way About.tsx's Kanji does.
+ * `say` is the language the card says the character in when opened from this word: the Mandarin of a Chinese word's
+ * kanji, the Japanese of a Japanese one (task 34, issue 2). A kanji written in its simplified form stands on the card
+ * of its traditional form (CARD_OF, hanzi.ts); 々 stands for the kanji before it. Kana, and a character with no card
+ * of its own, stay plain. */
+function Chars({ text, open, say }: { text: string; open?: Open; say?: 'jp' | 'zh' }) {
+  let last = ''
+  return [...text].map((c, i) => {
+    const el = c === '々' ? last : c
+    if (c !== '々') last = c
+    return open && /[㐀-鿿々]/.test(c) && (isKanji(el) || CARD_OF.has(el))
+      ? <button key={i} type="button" className="to" onClick={() => open(CARD_OF.get(el) ?? el, undefined, say)}>{c}</button>
+      : <span key={i}>{c}</span>
+  })
 }
 
 /** The Chinese word of a Japanese one, where the Chinese dictionary has it: the same word written the same, or the
@@ -35,7 +44,7 @@ function zhOf(el: string, w: string) {
  * The answer is shown in the template the Mandarin word's answer uses (task 33), so the two look the same: the word
  * as it stands with its reading over it, the Chinese word of it beside where there is one, and the gloss with what
  * the word literally means. Every kanji of either word opens its own card. */
-export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: Word; card: SrsCard; open: (el: string) => void; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
+export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: Word; card: SrsCard; open: Open; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
   const [res, setRes] = useState<{ w: Word; reading: boolean; meaning: boolean; unsure?: boolean } | null>(null)
@@ -109,14 +118,16 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
       {res && <ul className="pairs asked">
         <li className="phead"><span>Japanese</span><span>Chinese</span><span /></li>
         <li>
-          <button type="button" className="pw" onClick={() => speak(res.w.r)} aria-label={`say ${res.w.w}`}>
+          {/* the word looks like a word but clicks like kanji (task 34): each kanji opens its own card, and its
+              reading says the whole word when clicked */}
+          <span className="pw">
             {res.w.furigana.map(([part, r], i) => r
-              ? <ruby key={i}><Chars text={part} open={open} /><rt>{r}</rt></ruby>
+              ? <ruby key={i}><Chars text={part} open={open} /><rt className="say" title={`say ${res.w.w}`} onClick={() => speak(res.w.r)}>{r}</rt></ruby>
               : <span key={i}>{part}</span>)}
-          </button>
+          </span>
           {(() => { const x = zhOf(el, res.w.w); return x
-            ? <button type="button" className="pw zh" onClick={() => speakZh(x.t)} aria-label={`say ${x.t}`}>
-              <ruby><Chars text={x.t} open={open} /><rt>{x.p}</rt></ruby></button>
+            ? <span className="pw zh">
+              <ruby><Chars text={x.t} open={open} say="zh" /><rt className="say" title={`say ${x.t}`} onClick={() => speakZh(x.t)}>{x.p}</rt></ruby></span>
             : <span className="pnone" /> })()}
           <span className="wg">{res.w.g}{res.w.lit && <span className="tag">{res.w.lit}</span>}</span>
         </li>
@@ -137,7 +148,7 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
  * meaning one. Below, the word with its pinyin, its simplified form, and the Japanese word written the same where there is one.
  * Every kanji of the word, and of the Japanese word beside it, opens its own card when clicked (task 32): a kanji
  * inside a word stands on its own and its description is reached from here. */
-export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: ZhWord; card: SrsCard; open: (el: string) => void; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
+export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: ZhWord; card: SrsCard; open: Open; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
   const [res, setRes] = useState<{ reading: boolean; tones: boolean; meaning: boolean; unsure?: boolean } | null>(null)
@@ -204,8 +215,10 @@ export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: strin
       {res && <ul className="pairs asked">
         <li className="phead"><span>Chinese</span><span>Japanese</span><span /></li>
         {same.map(x => <li key={x.p}>
-          <button type="button" className="pw zh" onClick={() => speakZh(x.t)} aria-label={`say ${x.t}`}><ruby><Chars text={x.t} open={open} /><rt>{x.p}</rt></ruby></button>
-          {x.jp ? <button type="button" className="pw" onClick={() => speak(x.jr!)} aria-label={`say ${x.jp}`}><ruby><Chars text={x.jp} open={open} /><rt>{x.jr}</rt></ruby></button> : <span className="pnone" />}
+          {/* each kanji opens its own card in the language asked (task 34): the Chinese word's kanji says the
+              Mandarin, its Japanese word beside it says the Japanese; each word's reading says the word */}
+          <span className="pw zh"><ruby><Chars text={x.t} open={open} say="zh" /><rt className="say" title={`say ${x.t}`} onClick={() => speakZh(x.t)}>{x.p}</rt></ruby></span>
+          {x.jp ? <span className="pw"><ruby><Chars text={x.jp} open={open} /><rt className="say" title={`say ${x.jp}`} onClick={() => speak(x.jr!)}>{x.jr}</rt></ruby></span> : <span className="pnone" />}
           <span className="wg">{x.g}{x.s !== x.t && <span className="tag">simplified {x.s}</span>}{res.reading && !res.tones && <span className="tag diff">tones not typed</span>}</span>
         </li>)}
       </ul>}
