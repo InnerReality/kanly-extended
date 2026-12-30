@@ -6,6 +6,11 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.15
+
+- the import on the installed app could not select the exported .kanly file on Android: the picker was filtered to .json only, because .kanly has no registered MIME type, so Capacitor dropped it; the import now offers every file and checks the content itself
+- the file input is kept present but out of sight, so its label opens the chooser on any platform
+
 ## 0.2.14
 
 - each kanji of a Chinese word opens its own card: the word looks like a word but clicks like kanji, so clicking one kanji no longer lights the whole word before its description opens
