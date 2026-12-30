@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useRef, useState } from 'react'
 import type { Store } from './srs'
-import { EXT, bringIn, canUndo, moves, noteExport, pack, undoImport, unpack, type Counts, type Pack } from './portable'
+import { bringIn, canUndo, moves, noteExport, pack, undoImport, unpack, type Counts, type Pack } from './portable'
 
 const n = (x: number) => x.toLocaleString('en')
 const said = (c: Counts) => `${n(c.cards)} kanji and parts, ${n(c.reviews)} reviews, ${n(c.kana)} kana, ${n(c.notes)} notes`
@@ -70,7 +70,10 @@ export function Move({ store }: { store: Store }) {
       <p className="here">The progress on this device is kept here only; a file or the text moves it to another device.</p>
       <div className="acts">
         <button onClick={async () => { const r = await save(store); setText(r.text); setSaved(r.saved); setCopied(false); setPaste(false); redraw(x => x + 1) }}>export</button>
-        <label>import<input type="file" accept={EXT + ',.json,application/json'} hidden onChange={e => { const f = e.target.files?.[0]; f?.text().then(t => look(t, f.name)); e.target.value = '' }} /></label>
+        {/* no accept filter: .kanly has no registered MIME type, so Capacitor drops it and the Android picker is
+           left showing only .json — the exported file cannot be selected. The import checks the content itself,
+           so every file is offered. The input is out of sight but present, so its label opens the chooser. */}
+        <label>import<input type="file" className="file-in" onChange={e => { const f = e.target.files?.[0]; f?.text().then(t => look(t, f.name)); e.target.value = '' }} /></label>
         <button onClick={() => { setPaste(!paste); setText(null); setSaved(null) }}>paste</button>
       </div>
       {text !== null && <div className="box">
