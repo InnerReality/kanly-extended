@@ -20,8 +20,14 @@ async function save(store: Store): Promise<{ text: string; saved: Saved | null }
   let where = ''
   if (Capacitor.isNativePlatform()) {
     try {
-      const { Filesystem, Directory } = await import('@capacitor/filesystem')
-      where = (await Filesystem.writeFile({ path: name, data: text, directory: Directory.Documents })).uri
+      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+      // the encoding must be said: without it the plugin writes the text as base64 and the file comes out
+      // damaged (an import of such a file said "not a progress file")
+      const uri = (await Filesystem.writeFile({ path: name, data: text, directory: Directory.Documents, encoding: Encoding.UTF8 })).uri
+      // read it back whole before calling it saved; a damaged file is removed and the download below takes its place
+      const back = await Filesystem.readFile({ path: name, directory: Directory.Documents, encoding: Encoding.UTF8 })
+      if (typeof back.data === 'string' && back.data === text) where = uri
+      else { try { await Filesystem.deleteFile({ path: name, directory: Directory.Documents }) } catch { /* leave the damaged file */ } }
     } catch { where = '' }
   }
   if (!where) {
