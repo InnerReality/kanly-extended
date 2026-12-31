@@ -6,6 +6,10 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.16
+
+the data screen now says where the export file is written (Documents folder on the app, download folder in a browser) and that import reads any file; a .kanly file that fails to unpack is told it looks damaged and should be exported again
+
 ## 0.2.15
 
 - the import on the installed app could not select the exported .kanly file on Android: the picker was filtered to .json only, because .kanly has no registered MIME type, so Capacitor dropped it; the import now offers every file and checks the content itself
