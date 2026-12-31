@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, hira, jpReadings, kunWord, romaji } from './data'
 import { speak, spoken } from './speech'
-import { loadRomaji } from './prefs'
+import { directionNow, loadRomaji } from './prefs'
 import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
 import { levelOf } from './levels'
-import { fmtKun } from './Card'
+import { fmtKun, Glyph } from './Card'
 import { Animated } from './Strokes'
 import { confused } from './siblings'
 
@@ -148,9 +148,13 @@ export function KunQuiz({ el, onDone }: { el: string; onDone: (ok: boolean) => v
  * before the question is answered; "new to me" before a new kanji goes straight on, there being nothing to recall. */
 /** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first).
  * A Japanese reading is asked when there is one to ask: a character beyond jōyō whose Japanese words read it (禾 カ).
- * rom: whether the romaji stands under the readings offered, as set in settings (prefs.ts, loadRomaji). */
+ * rom: whether the romaji stands under the readings offered, as set in settings (prefs.ts, loadRomaji).
+ * The direction is as set in settings (prefs.ts, directionNow): forward, the character stands and its meaning or
+ * reading is asked; reversed, the meaning or reading stands and the character is asked among four — the same pools,
+ * so the right character is the one whose meaning or reading the question shows (no two offered read alike). */
 export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true, rom = loadRomaji() }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean; rom?: boolean }) {
   const k = KANJI[el], jp = jpAsked && jpReadings(el).length > 0  // no Japanese reading of its own to ask
+  const rev = useMemo(() => directionNow() === 'rev', [el])  // one direction for the whole question, 'rand' per question
   const [meaning, setMeaning] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)  // the option just picked, shown right or wrong for a moment
   const askZh = zh && !!k && !!HANZI[el]?.py.length
@@ -207,15 +211,20 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
   })
   return (
     <div className="quiz">
-      <div className="prompt">{HANZI[el] ? <Trio el={el} /> : <Animated key={el} el={el} />}</div>
-      <p className="sub">{stage === 'meaning' ? 'What does it mean?' : stage === 'mandarin' ? 'How is it read in Mandarin?' : 'How is it read in Japanese?'}</p>
+      {/* reversed: the meaning, the pinyin or the readings stand as the prompt and the characters are the options */}
+      <div className="prompt">{rev
+        ? <span className="revq">{stage === 'meaning' ? KANJI[el].keyword : stage === 'mandarin' ? HANZI[el].py.join(', ') : <Profile ch={el} cols rom={rom} />}</span>
+        : HANZI[el] ? <Trio el={el} /> : <Animated key={el} el={el} />}</div>
+      <p className="sub">{rev
+        ? (stage === 'meaning' ? 'Which character means this?' : stage === 'mandarin' ? 'Which character is read this in Mandarin?' : 'Which character is read this in Japanese?')
+        : (stage === 'meaning' ? 'What does it mean?' : stage === 'mandarin' ? 'How is it read in Mandarin?' : 'How is it read in Japanese?')}</p>
       {/* a new question, new buttons: one kept from the meaning question (the right answer is in both) would stay
           focused, and on a phone lit as if touched: the right reading, marked before any answer */}
       <div className="choices" key={stage}>
         {list.map((c, i) => (
           <button key={c} className={'choice' + (flash && c === el ? ' right' : flash === c ? ' wrong' : '')} onClick={() => pick(c)}>
             <span className="n">{i + 1}</span>
-            {stage === 'meaning' ? <span className="kw">{KANJI[c].keyword}</span> : stage === 'mandarin' ? <span className="kw zpy">{HANZI[c].py.slice(0, 2).join(', ')}</span> : <Profile ch={c} cols rom={rom} />}
+            {rev ? <span className="kw glyph"><Glyph el={c} /></span> : stage === 'meaning' ? <span className="kw">{KANJI[c].keyword}</span> : stage === 'mandarin' ? <span className="kw zpy">{HANZI[c].py.slice(0, 2).join(', ')}</span> : <Profile ch={c} cols rom={rom} />}
           </button>
         ))}
         <button className="choice unknown" onClick={() => pick(null)}>

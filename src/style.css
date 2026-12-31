@@ -503,6 +503,10 @@ main > .card, .learn > .card, .learn > .revealed { margin-block: auto; width: 10
 /* quiz: a meaning among 4, then a reading among 4 */
 .quiz { display: flex; flex-direction: column; align-items: center; gap: 14px; align-self: stretch; }
 .quiz .prompt { margin-top: 3vh; }
+/* the reversed question (prefs.ts, direction): the meaning, the pinyin or the readings stand as the prompt */
+.quiz .prompt .revq { display: block; text-align: center; font: 34px/1.35 var(--serif); padding: 10px 0; }
+/* the reversed question's options are the characters themselves, drawn large */
+.choice .glyph { font: 32px/1.2 var(--serif); }
 .quiz > .sub { margin: 0; }
 /* the word a kanji is read inside, asked in (Quiz.tsx, KunQuiz): the characters that are not the kanji asked carry
    their readings over them, and the kanji asked stands in the accent colour among them */
