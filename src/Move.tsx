@@ -51,7 +51,13 @@ export function Move({ store }: { store: Store }) {
   const [found, setFound] = useState<{ p: Pack; name?: string } | null>(null)
   const [bad, setBad] = useState('')
   const [, redraw] = useState(0)
-  const look = (t: string, name?: string) => { const p = unpack(t); if (p) { setFound({ p, name }); setBad(''); setPaste(false) } else setBad('That is not a progress file.') }
+  const look = (t: string, name?: string) => {
+    const p = unpack(t)
+    if (p) { setFound({ p, name }); setBad(''); setPaste(false) }
+    else setBad(/\.kanly$/i.test(name ?? '')
+      ? 'That is not a progress file: the file looks damaged, so export it again from the device that made it.'
+      : 'That is not a progress file.')
+  }
   const take = (how: 'merge' | 'replace') => { if (found) { bringIn(found.p, store, how, found.name); location.reload() } }
   /** Put the text on the clipboard. A browser may refuse it, or leave the request unanswered (an app WebView does the
    * latter), so after three seconds it counts as refused and the text is selected to copy by hand. */
@@ -68,6 +74,8 @@ export function Move({ store }: { store: Store }) {
     <div className="progress-page">
       <h2>Export, import and history</h2>
       <p className="here">The progress on this device is kept here only; a file or the text moves it to another device.</p>
+      {/* where files are read and written, said up front (asked for after an import failed on the phone) */}
+      <p className="said">Exports are written to the {Capacitor.isNativePlatform() ? "device's Documents folder" : 'browser\u2019s download folder'}{` as progress-<day>.kanly; imports read any file you pick, wherever it is.`}</p>
       <div className="acts">
         <button onClick={async () => { const r = await save(store); setText(r.text); setSaved(r.saved); setCopied(false); setPaste(false); redraw(x => x + 1) }}>export</button>
         {/* no accept filter: .kanly has no registered MIME type, so Capacitor drops it and the Android picker is
