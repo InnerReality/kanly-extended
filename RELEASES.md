@@ -6,6 +6,10 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.17
+
+the export on the installed app now writes the file as UTF-8 (the missing encoding made the plugin write damaged bytes) and reads it back to confirm before saying it is saved; a damaged file is removed and the browser download takes its place, so the exported .kanly can be imported again
+
 ## 0.2.16
 
 the data screen now says where the export file is written (Documents folder on the app, download folder in a browser) and that import reads any file; a .kanly file that fails to unpack is told it looks damaged and should be exported again
