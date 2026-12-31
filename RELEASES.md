@@ -6,6 +6,14 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.19
+
+questions ask either way as set in settings: the character and its meaning or reading, or the reverse
+
+- a Question direction row in settings: character first (as the app came with), English first (the meaning, the pinyin or the readings shown and the character asked among four), or random per question
+- the reversed question draws the same option pools, so no two offered characters read alike and the right one is the one the prompt shows
+- not sure marks the right character and says it aloud, as at a forward question
+
 ## 0.2.18
 
 a word question's kanji are measured against the room and pulled in when they run wide, so a four-kanji word (the Chinese for golf ball) fits a phone's screen
