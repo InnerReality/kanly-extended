@@ -10,6 +10,32 @@ import { readsPinyin } from './pinyin'
 import { scriptNow } from './prefs'
 import type { Open } from './Card'
 
+/** The word stands as large as the room allows. The size style.css gives it — a share of the screen over its
+ * characters (.prompt.word) — is measured against the room it has and shrunk when the glyphs run wider than that
+ * share: a phone's CJK face can set a character wider than its allotment, and a long word would then run off the
+ * screen (the four kanji of "golf ball", task 36). Measured rather than guessed, so any face fits; the share is
+ * kept when it fits, and only a word too wide is pulled in. */
+function useFitWord(text: string) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      el.style.fontSize = ''                       // back to the share the CSS allows
+      const base = parseFloat(getComputedStyle(el).fontSize)
+      const word = el.scrollWidth
+      const room = el.parentElement?.clientWidth ?? 0
+      if (room > 0 && word > room) el.style.fontSize = `${(base * room / word).toFixed(2)}px`
+    }
+    fit()
+    document.fonts?.ready.then(fit).catch(() => {})   // the face may load after the first measure
+    const ro = new ResizeObserver(fit)
+    if (el.parentElement) ro.observe(el.parentElement)
+    return () => ro.disconnect()
+  }, [text])
+  return ref
+}
+
 /** The characters of a word, each one its own clickable unit (task 34): the word looks like a word — one ruby, its
  * reading over it — but clicks like kanji, each character opening its own card, the way About.tsx's Kanji does.
  * `say` is the language the card says the character in when opened from this word: the Mandarin of a Chinese word's
@@ -46,6 +72,7 @@ function zhOf(el: string, w: string) {
  * as it stands with its reading over it, the Chinese word of it beside where there is one, and the gloss with what
  * the word literally means. Every kanji of either word opens its own card. */
 export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string; w: Word; card: SrsCard; open: Open; autoSpeak: boolean; onDone: (meaning: boolean, reading: boolean) => void }) {
+  const fitRef = useFitWord(w.w)
   const [reading, setReading] = useState('')
   const [meaning, setMeaning] = useState('')
   const [res, setRes] = useState<{ w: Word; reading: boolean; meaning: boolean; unsure?: boolean } | null>(null)
@@ -99,7 +126,7 @@ export function WordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: string;
   const mark = (ok: boolean | undefined) => res?.unsure ? undefined : ok
   return (
     <form className={'quiz word-quiz' + (res ? ' answered' : '')} onSubmit={e => { e.preventDefault(); if (!res) check() }}>
-      <div className="prompt word" style={{ '--n': [...w.w].length } as React.CSSProperties}>{w.w}</div>
+      <div className="prompt word" ref={fitRef} style={{ '--n': [...w.w].length } as React.CSSProperties}>{w.w}</div>
       <p className="sub">How is it read, and what does it mean?</p>
       <div className="choices">
         {/* in kana or romaji; kanji (an input method's conversion) is not a reading, and the browser says so */}
@@ -160,6 +187,7 @@ export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: strin
   // the script this question stands in (task 35): traditional, simplified, or each word at random
   const script = useMemo(() => scriptNow(), [w.t])
   const asked = script === 'simpl' ? w.s : w.t
+  const fitRef = useFitWord(asked)
   /** Not sure: the word stands in the fields as its card has it, its pinyin and gloss, and heard aloud; it goes on as
    * a miss, and nothing of it is marked right or wrong. */
   const unsure = () => {
@@ -202,7 +230,7 @@ export function ZhWordQuiz({ el, w, card, open, autoSpeak, onDone }: { el: strin
   const mark = (ok: boolean | undefined) => res?.unsure ? undefined : ok
   return (
     <form className={'quiz word-quiz' + (res ? ' answered' : '')} onSubmit={e => { e.preventDefault(); if (!res) check() }}>
-      <div className="prompt word" style={{ '--n': [...asked].length } as React.CSSProperties}>{asked}</div>
+      <div className="prompt word" ref={fitRef} style={{ '--n': [...asked].length } as React.CSSProperties}>{asked}</div>
       <p className="sub">How is it read in Mandarin, and what does it mean?</p>
       <div className="choices">
         <input className={field(mark(res?.reading))} value={reading} onChange={e => setReading(e.target.value)} readOnly={!!res} autoFocus
