@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COMP, KANJI, hira, jpReadings, kunWord, romaji } from './data'
 import { speak, spoken } from './speech'
-import { directionNow, loadRomaji } from './prefs'
+import { loadRomaji } from './prefs'
 import { confusions } from './siblings'
 import { HANZI, speakZh } from './hanzi'
 import { Trio } from './HanziCard'
@@ -149,12 +149,12 @@ export function KunQuiz({ el, onDone }: { el: string; onDone: (ok: boolean) => v
 /** zh: ask the Mandarin reading after the meaning; jp: ask the Japanese reading (both by default, Mandarin first).
  * A Japanese reading is asked when there is one to ask: a character beyond jōyō whose Japanese words read it (禾 カ).
  * rom: whether the romaji stands under the readings offered, as set in settings (prefs.ts, loadRomaji).
- * The direction is as set in settings (prefs.ts, directionNow): forward, the character stands and its meaning or
- * reading is asked; reversed, the meaning or reading stands and the character is asked among four — the same pools,
- * so the right character is the one whose meaning or reading the question shows (no two offered read alike). */
+ * The direction is drawn per stage, with no setting: forward, the character stands and its meaning or reading
+ * is asked; reversed, the meaning or reading stands and the character is asked among four — the same pools, so the
+ * right character is the one whose meaning or reading the question shows (no two offered read alike). Drawn per
+ * stage, not per question, so the answer changes across the stages and the same character is not asked twice running. */
 export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true, rom = loadRomaji() }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean; rom?: boolean }) {
   const k = KANJI[el], jp = jpAsked && jpReadings(el).length > 0  // no Japanese reading of its own to ask
-  const rev = useMemo(() => directionNow() === 'rev', [el])  // one direction for the whole question, 'rand' per question
   const [meaning, setMeaning] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)  // the option just picked, shown right or wrong for a moment
   const askZh = zh && !!k && !!HANZI[el]?.py.length
@@ -164,6 +164,7 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
   const out = (r: Omit<Result, 'sib'>) => onDone({ ...r, ...(sib.length && { sib }) })
   const [mand, setMand] = useState<string | null | undefined>(undefined)  // undefined: not asked yet; null: not sure
   const stage: 'meaning' | 'mandarin' | 'reading' = meaning === null ? 'meaning' : askZh && mand === undefined ? 'mandarin' : 'reading'
+  const rev = useMemo(() => Math.random() < 0.5, [el, stage])  // drawn per stage: the answer changes across the stages
   const list = opts ? (stage === 'meaning' ? opts.m : stage === 'mandarin' ? opts.z : opts.r) : []
   const t0 = useRef(Date.now())
   const ms = useRef<number[]>([])

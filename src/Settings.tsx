@@ -3,7 +3,7 @@ import { track } from './track'
 import { useEffect, useRef, useState } from 'react'
 import { applyTheme, loadTheme, type Theme } from './theme'
 import { BREADTH, HSK, LEVELS, T, interval, known, startAt, zStart } from './levels'
-import { applyKana, DIRECTIONS, loadDirection, loadKana, loadPace, loadPractice, loadRomaji, loadScript, saveDirection, savePace, savePractice, saveRomaji, saveScript, SCRIPTS, type Direction, type Script } from './prefs'
+import { applyKana, loadKana, loadPace, loadPractice, loadRomaji, loadScript, savePace, savePractice, saveRomaji, saveScript, SCRIPTS, type Script } from './prefs'
 import { LANGS, lang, saveLang, type Lang } from './lang'
 import { explain, hideTip } from './Card'
 import { hovers, tapped } from './pointer'
@@ -82,7 +82,6 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
   const [rom, setRom] = useState(loadRomaji)
   const [practice, setPractice] = useState(loadPractice)
   const [script, setScript] = useState<Script>(loadScript)
-  const [dir, setDir] = useState<Direction>(loadDirection)
   const [l, setL] = useState<Lang>(() => lang())
   /** Another starting level, in either language: logged when it is another than the one set. The answers have moved
    * both frontiers, and setting a level says where belief starts again, so the fitted Chinese edge is dropped with it. */
@@ -142,13 +141,6 @@ export function Settings({ store, onReplace, autoSpeak, setAutoSpeak }: { store:
       <span className="c">
         <span className="run">{SCRIPTS.map(x => <button key={x.s} className={'link' + (script === x.s ? ' on' : '')} onClick={() => { setScript(x.s); saveScript(x.s); track('script', { s: x.s, in: 'settings' }) }}>{x.label}</button>)}</span>
         <span className="said">{SCRIPTS.find(x => x.s === script)!.said}</span>
-      </span>
-      {/* which way a question asks: the character shown and its meaning or reading asked, or the reverse — the
-          meaning or reading shown and the character asked among four; random picks per question (prefs.ts) */}
-      <span className="l">Question direction</span>
-      <span className="c">
-        <span className="run">{DIRECTIONS.map(x => <button key={x.d} className={'link' + (dir === x.d ? ' on' : '')} onClick={() => { setDir(x.d); saveDirection(x.d); track('direction', { d: x.d, in: 'settings' }) }}>{x.label}</button>)}</span>
-        <span className="said">{DIRECTIONS.find(x => x.d === dir)!.said}</span>
       </span>
       <span className="l">Read aloud</span>
       <span className="c">

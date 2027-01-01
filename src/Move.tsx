@@ -81,7 +81,7 @@ export function Move({ store }: { store: Store }) {
       <h2>Export, import and history</h2>
       <p className="here">The progress on this device is kept here only; a file or the text moves it to another device.</p>
       {/* where files are read and written, said up front (asked for after an import failed on the phone) */}
-      <p className="said">Exports are written to the {Capacitor.isNativePlatform() ? "device's Documents folder" : 'browser\u2019s download folder'}{` as progress-<day>.kanly; imports read any file you pick, wherever it is.`}</p>
+      <p className="said">Exports are written to the {Capacitor.isNativePlatform() ? "device's Documents folder" : 'browser\u2019s download folder'}{` as progress-<day>.kanly; imports read any file you pick, wherever it is. The file carries the progress and the settings of this device, so a reinstall comes back as it was set here.`}</p>
       <div className="acts">
         <button onClick={async () => { const r = await save(store); setText(r.text); setSaved(r.saved); setCopied(false); setPaste(false); redraw(x => x + 1) }}>export</button>
         {/* no accept filter: .kanly has no registered MIME type, so Capacitor drops it and the Android picker is
@@ -106,7 +106,7 @@ export function Move({ store }: { store: Store }) {
       {found && <div className="box found">
         <p><b>{found.name ?? 'Pasted progress'}</b></p>
         <p className="said">{found.p.made ? `Made on ${found.p.device}, ${when(found.p.made)}` : 'An export from an earlier version'}: {said(found.p.counts)}.</p>
-        <p className="said">Merge keeps everything from both: each kanji as it was last asked, every review once, this device's own settings. Replace puts the file's progress in place of what is here. Either can be undone below.</p>
+        <p className="said">Merge keeps everything from both: each kanji as it was last asked, every review once, this device's own settings. Replace puts the file's progress and its settings in place of what is here. Either can be undone below.</p>
         <div className="acts">
           <button onClick={() => take('merge')}>merge into this</button>
           <button className="bad" onClick={() => take('replace')}>replace this</button>

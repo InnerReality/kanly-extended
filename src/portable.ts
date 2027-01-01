@@ -9,9 +9,13 @@ export const FORMAT = 'assimil-kanly-progress'
 export const VERSION = 1
 export const EXT = '.kanly'
 
-/** What else a progress file carries from this browser's storage: the kana drill and its level, then preferences. */
+/** What else a progress file carries from this browser's storage: the kana drill and its level, then the settings
+ * (prefs.ts, lang.ts) — the kana readings above words, the drawing speed, the colours, reading aloud, the kana
+ * practice, the romaji, the Chinese script, and the language asked about. They travel with the file, so a reinstall
+ * on a new device comes back as it was set here. (The question's direction is not a setting — it is random per
+ * question, Quiz.tsx — so nothing of it is stored to carry.) */
 const KANA_KEYS = ['kanly/kana-drill', 'kanly/kana-level']
-const PREF_KEYS = ['kanly/kana', 'kanly/pace', 'kanly/theme', 'kanly/autoSpeak']
+const PREF_KEYS = ['kanly/kana', 'kanly/pace', 'kanly/theme', 'kanly/autoSpeak', 'kanly/kana-practice', 'kanly/romaji', 'kanly/script', 'kanly/lang']
 const LOCAL = [...KANA_KEYS, ...PREF_KEYS]
 
 type KanaMem = Record<string, { s: number; seen: number; t?: number; iv?: number }>

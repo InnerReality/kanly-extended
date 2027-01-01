@@ -50,18 +50,3 @@ export const SCRIPTS: { s: Script; label: string; said: string }[] = [
   { s: 'rand', label: 'random', said: 'each question picks traditional or simplified at random' },
 ]
 
-/** Which way a question asks (task 36). Forward, as the app came with: the character is shown and its meaning or
- * reading is asked. Reversed: the meaning or reading is shown and the character is asked among four. The options are
- * the characters themselves when reversed; the readings and meanings offered never share the asked character's
- * (Quiz.tsx, meaningOptions / mandarinOptions / readingOptions), so a reversed question has one right answer among
- * them — no two offered read alike. Kept in this browser (kanly/direction); 'rand' picks one or the other per question. */
-const DIRECTION = 'kanly/direction'
-export type Direction = 'fwd' | 'rev' | 'rand'
-export const loadDirection = (): Direction => { try { const v = localStorage.getItem(DIRECTION); return v === 'rev' || v === 'rand' ? v : 'fwd' } catch { return 'fwd' } }
-export const saveDirection = (d: Direction) => { try { d === 'fwd' ? localStorage.removeItem(DIRECTION) : localStorage.setItem(DIRECTION, d) } catch {} }
-export const directionNow = (): Direction => { const d = loadDirection(); return d === 'rand' ? (Math.random() < 0.5 ? 'fwd' : 'rev') : d }
-export const DIRECTIONS: { d: Direction; label: string; said: string }[] = [
-  { d: 'fwd', label: 'character first', said: 'the character is shown; its meaning and reading are asked' },
-  { d: 'rev', label: 'English first', said: 'the meaning or reading is shown; the character is asked among four' },
-  { d: 'rand', label: 'random', said: 'each question picks one or the other at random' },
-]

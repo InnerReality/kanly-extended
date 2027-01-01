@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { deviceName, mergeStores, unpack, FORMAT } from './portable'
+import { bringIn, deviceName, mergeStores, pack, unpack, FORMAT } from './portable'
 import type { Store } from './srs'
 
 const card = (id: string, t: number) => ({ id, m: { s: 3, t }, reps: 1, lapses: 0 })
+/** Stand in for the browser's storage so the packing and the import can be tested off a device. */
+const stubLS = (initial: Record<string, string> = {}) => {
+  const m = new Map(Object.entries(initial))
+  ;(globalThis as any).localStorage = {
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
+    removeItem: (k: string) => void m.delete(k),
+  }
+  return m
+}
 describe('portable progress', () => {
   it('merges two devices: each card as last asked, every review once, settings of the side used last', () => {
     const a: Store = { cards: { 人: card('人', 10), 日: card('日', 50) }, log: [{ t: 10, id: '人', ok: true }, { t: 50, id: '日', ok: true }], v: 2, tau: 1 }
@@ -27,5 +37,19 @@ describe('portable progress', () => {
   it('names the device in words', () => {
     expect(deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1')).toBe('Safari on iPhone')
     expect(deviceName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0 Safari/537.36')).toBe('Chrome on Mac')
+  })
+  it('the file carries the settings, and a replace brings them in', () => {
+    const store: Store = { cards: { 人: card('人', 1) }, log: [], v: 2 }
+    stubLS({ 'kanly/script': 'rand', 'kanly/pace': '2', 'kanly/lang': 'zh' })
+    const p = unpack(pack(store).text)
+    expect(p?.local['kanly/script']).toBe('rand')
+    expect(p?.local['kanly/pace']).toBe('2')
+    expect(p?.local['kanly/lang']).toBe('zh')
+    // a device with no settings of its own takes the file's on a replace
+    const here = stubLS({})
+    bringIn(p!, { cards: {}, log: [], v: 2 }, 'replace')
+    expect(here.get('kanly/script')).toBe('rand')
+    expect(here.get('kanly/pace')).toBe('2')
+    expect(here.get('kanly/lang')).toBe('zh')
   })
 })
