@@ -6,6 +6,10 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.20
+
+Settings now travel with the .kanly export, so an import restores them. The question's direction is drawn per stage instead of per question, so the reversed quiz no longer asks for the same character twice running.
+
 ## 0.2.19
 
 questions ask either way as set in settings: the character and its meaning or reading, or the reverse
