@@ -52,8 +52,8 @@ export type Answer = [string, 0 | 1, (0 | 1)?]
  * care: how much the meaning counts in a card's turn, the reading the rest (MEANING unless set);
  * sd: how sure the level is, the posterior spread of the edge in kanji (levels.ts); off: the kinds of question turned
  * off on the learn screen; v: how it is saved (2: a kanji's meaning and reading remembered apart; earlier ones are read
- * in past.ts). */
-export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number; zm?: number; samples?: Record<string, number> }
+ * in past.ts); revHold: the kanji held out of the stream after a reversed question (holdRev below). */
+export type Store = { cards: Record<string, Card>; log: LogEntry[]; start?: { mu: number; T: number }; mu?: number; T?: number; sd?: number; lam?: number; mus?: Record<Aspect, number>; answers?: Answer[]; tau?: number; care?: number; seed?: number; off?: Kind[]; v?: 2; zh?: number; zm?: number; samples?: Record<string, number>; revHold?: Hold }
 /** zh: the HSK level picked for Chinese (1 to 6, 7 for 7-9; 0 or none: none yet). zm: the Chinese edge — where the
  * frontier of Chinese knowledge stands, as a rank in the Chinese order (levels.ts, zhEdge, hanzi.ts ZORD): the number
  * of characters the level picked has met, until the answers and the probes that test the Chinese prior move it. */
@@ -85,6 +85,26 @@ export const weakerReading = (c: Card, now: number): 'r' | 'z' => !c.r || c.z &&
  * cards left no room for a new kanji. */
 export const MEANING = 2 / 3
 export const held = (c: Card, now: number, meaning = MEANING) => c.r || c.z ? meaning * recall(c.m, now) + (1 - meaning) * Math.min(c.r ? recall(c.r, now) : 1, c.z ? recall(c.z, now) : 1) : recall(c.m, now)
+
+/*
+The reversed quiz's repeated answer, held out of the stream. A kanji asked in reverse is not asked again until
+REV_MIN to REV_MAX questions about other characters have come between it and the next ask — the gap the user asked
+for, 5 to 8, and in reverse mode only: a forward question sets no hold, and any question answered (forward or
+reversed, this kanji or another) counts the hold down. A kanji asked in reverse is the one whose glyph stands as the
+answer at every stage of its own quiz, so the gap is between questions in the stream, not between the stages of one
+quiz; a quiz of one kanji has three stages and no room for a gap inside it. The hold is one kanji at a time and is
+kept in the store, so it survives a reload and travels in an export like the rest.
+*/
+export const REV_MIN = 5, REV_MAX = 8
+export type Hold = { id: string; left: number }
+/** Whether a kanji is held out of the stream now. */
+export const heldOut = (s: Store, id: string) => !!s.revHold && s.revHold.id === id && s.revHold.left > 0
+/** A kanji just asked in reverse: held out for a gap drawn between REV_MIN and REV_MAX questions. */
+export const holdRev = (s: Store, id: string): Store =>
+  ({ ...s, revHold: { id, left: REV_MIN + Math.floor(Math.random() * (REV_MAX - REV_MIN + 1)) } })
+/** One question answered: the hold counts down, and is gone when it reaches 0. */
+export const tickHold = (s: Store): Store =>
+  !s.revHold ? s : s.revHold.left > 1 ? { ...s, revHold: { ...s.revHold, left: s.revHold.left - 1 } } : { ...s, revHold: undefined }
 
 const ask = (c: Card, now: number, meaning: boolean, reading: boolean | null): Ask => c.r && reading !== null ? [now, meaning ? 1 : 0, reading ? 1 : 0] : [now, meaning ? 1 : 0]
 /** For how long a card has been missed, question after question with none wholly right between: from the first miss

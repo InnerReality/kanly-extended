@@ -3,7 +3,7 @@ import { KANJI } from './data'
 import { zRankOf } from './hanzi'
 import { BEGINNER, EXPL, GUESS, LAMBDAS, LEAD, LEVELS, MUS, Phi, SLIP, TS, Z, assumed, draw, fitAll, interval, levelOf, mu, next, pKnown, pOf, posterior, reach, reachSd, sibling, sisterKnown, spread, standing, start, startAt, update, upcoming, zFit, zStart, zhEdge, pZh } from './levels'
 import { confusions } from './siblings'
-import { knewIt, learn, meet, newSeed, type Answer, type Store } from './srs'
+import { REV_MAX, REV_MIN, heldOut, holdRev, knewIt, learn, meet, newSeed, tickHold, type Answer, type Store } from './srs'
 
 const empty: Store = { cards: {}, log: [] }
 
@@ -374,4 +374,40 @@ it('the reading is counted for each language apart: the Japanese by its frontier
   const held = reach(card, 0).readingZh, gone = reach(card, 3 * 86_400_000).readingZh
   expect(held).toBeGreaterThan(0.5 * (KANJI['時'].freq ?? 0))
   expect(gone).toBeLessThan(held)
+})
+
+/*
+A kanji asked in reverse is held out of the stream for a gap of 5 to 8 questions (srs.ts, holdRev): the same answer
+kanji is not asked twice running in a reversed quiz. Forward questions set no hold — only `holdRev` does — and every
+question answered counts the hold down, `tickHold`.
+*/
+describe('the reversed hold', () => {
+  it('a reversed ask holds its kanji out for a gap of 5 to 8 questions, and every answer counts it down', () => {
+    const s = knewIt(empty, '情', 0)
+    expect(heldOut(s, '情')).toBe(false)                       // nothing held before any reversed ask
+    expect(tickHold(s)).toBe(s)                                // a forward answer sets no hold and moves none
+    for (let i = 0; i < 200; i++) {
+      const left = holdRev(s, '情').revHold!.left
+      expect(left).toBeGreaterThanOrEqual(REV_MIN)
+      expect(left).toBeLessThanOrEqual(REV_MAX)
+    }
+    let t = holdRev(s, '情')
+    expect(heldOut(t, '情')).toBe(true)
+    expect(heldOut(t, '晴')).toBe(false)                       // the hold is one kanji, not the whole stream
+    let n = 0
+    while (heldOut(t, '情')) { t = tickHold(t); n++ }
+    expect(n).toBeGreaterThanOrEqual(REV_MIN - 1)              // questions counted down before it may come back
+    expect(n).toBeLessThanOrEqual(REV_MAX - 1)
+    expect(tickHold(t).revHold).toBeUndefined()                // nothing left to count
+  })
+  it('a held kanji is passed over in the queue, and the hold gives way when it is all there is', () => {
+    const now = 10 * 86_400_000  // ten days on: the cards are due, so the queue has cards to choose between
+    const two = knewIt(knewIt(empty, '情', 0), '晴', 0)
+    const plain = next(two, now, 0, { fresh: false })!
+    const held = next({ ...two, revHold: { id: plain.el, left: 6 } }, now, 0, { fresh: false })!
+    expect(held.el).not.toBe(plain.el)                         // passed over for the other card
+    // the learner's only card is held: asked after all, rather than the stream going quiet
+    const one = knewIt(empty, '情', 0)
+    expect(next({ ...one, revHold: { id: '情', left: 6 } }, now, 0, { fresh: false })?.el).toBe('情')
+  })
 })

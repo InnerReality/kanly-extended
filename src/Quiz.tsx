@@ -12,8 +12,9 @@ import { confused } from './siblings'
 
 /** null: not answered ("new to me" before it, or a part, which has no readings). */
 /** picked: the options chosen (each an answer kanji); options: what was offered, meaning then reading; ms: time to each answer;
- * sib: which of what was offered was a confusion of the kanji asked (siblings.ts), the pairs worth keeping in the log. */
-export type Result = { meaning: boolean | null; reading: boolean | null; mandarin?: boolean | null; picked: string[]; options?: string[][]; ms?: number[]; sib?: string[] }
+ * sib: which of what was offered was a confusion of the kanji asked (siblings.ts), the pairs worth keeping in the log;
+ * rev: whether this quiz was asked reversed, reported so the caller can hold the kanji out of the stream (srs.ts). */
+export type Result = { meaning: boolean | null; reading: boolean | null; mandarin?: boolean | null; picked: string[]; options?: string[][]; ms?: number[]; sib?: string[]; rev?: boolean }
 
 const shuffle = <T,>(a: T[]) => a.map(x => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map(p => p[1])
 const words = (s: string) => s.toLowerCase().split(/[ ;,()]+/).filter(w => w.length > 2)
@@ -154,7 +155,9 @@ export function KunQuiz({ el, onDone }: { el: string; onDone: (ok: boolean) => v
  * right character is the one whose meaning or reading the question shows (no two offered read alike). Fixed per
  * kanji, not per stage, so a whole quiz is forward or reversed: a forward question of a kanji never sits beside a
  * reversed question of the same kanji. (A reversed quiz does show its kanji as the answer at each stage — inherent
- * to asking one character reversed across its stages.) */
+ * to asking one character reversed across its stages.) The direction is reported with the answer (`rev`), and the
+ * stream holds a kanji asked in reverse out for 5 to 8 questions (srs.ts, holdRev) — the gap is between questions,
+ * not inside one quiz, which has no room for it. */
 export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked = true, rom = loadRomaji() }: { el: string; onDone: (r: Result) => void; unknown?: string; zh?: boolean; jp?: boolean; rom?: boolean }) {
   const k = KANJI[el], jp = jpAsked && jpReadings(el).length > 0  // no Japanese reading of its own to ask
   const [meaning, setMeaning] = useState<string | null>(null)
@@ -163,10 +166,11 @@ export function Quiz({ el, onDone, unknown = 'new to me', zh = true, jp: jpAsked
   const opts = useMemo(() => k ? { m: meaningOptions(el), r: readingOptions(el), z: askZh ? mandarinOptions(el) : [] } : null, [el])
   // which of what is offered is a confusion of this kanji: logged with the answer, so the pairs can be compared later
   const sib = useMemo(() => (opts ? [...confused([...opts.m, ...opts.z, ...opts.r], el)] : []), [opts, el])
-  const out = (r: Omit<Result, 'sib'>) => onDone({ ...r, ...(sib.length && { sib }) })
+  const rev = useMemo(() => Math.random() < 0.5, [el])  // fixed per kanji: the whole quiz is forward or reversed
+  // the direction goes with the answer: the caller holds this kanji out of the stream when the quiz was reversed
+  const out = (r: Omit<Result, 'sib'>) => onDone({ ...r, rev, ...(sib.length && { sib }) })
   const [mand, setMand] = useState<string | null | undefined>(undefined)  // undefined: not asked yet; null: not sure
   const stage: 'meaning' | 'mandarin' | 'reading' = meaning === null ? 'meaning' : askZh && mand === undefined ? 'mandarin' : 'reading'
-  const rev = useMemo(() => Math.random() < 0.5, [el])  // fixed per kanji: the whole quiz is forward or reversed
   const list = opts ? (stage === 'meaning' ? opts.m : stage === 'mandarin' ? opts.z : opts.r) : []
   const t0 = useRef(Date.now())
   const ms = useRef<number[]>([])

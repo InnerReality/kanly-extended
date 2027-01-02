@@ -44,11 +44,11 @@ export function Review({ id, byWord, store, open, autoSpeak, done }: Item & { id
   const [kunDone, setKunDone] = useState(false)
   const passed = !!res?.meaning && (res.mandarin === undefined ? !!res.reading : !!res.mandarin)
   /** A part has a meaning only: one answer. */
-  const grade = (meaning: boolean, reading: boolean | null = meaning) => { if (!k) track('grade', { el: id, ok: meaning }); done(answer(store, id, meaning, reading, Date.now())) }
+  const grade = (meaning: boolean, reading: boolean | null = meaning) => { if (!k) track('grade', { el: id, ok: meaning }); done(answer(store, id, meaning, reading, Date.now()), res?.rev) }
   const next = () => {
     if (res?.mandarin === undefined) return grade(!!res?.meaning, !!res?.reading)
     const now = Date.now()
-    done(answerZh(answer(store, id, !!res.meaning, null, now), id, !!res.mandarin, now))
+    done(answerZh(answer(store, id, !!res.meaning, null, now), id, !!res.mandarin, now), res.rev)
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

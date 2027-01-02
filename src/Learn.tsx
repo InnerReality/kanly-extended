@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { KANJI, ORDER, hasJp } from './data'
 import { HANZI } from './hanzi'
-import { answerZh, meet, type Kind, type Store } from './srs'
+import { answerZh, holdRev, meet, tickHold, type Kind, type Store } from './srs'
 import { HSK, LEVELS, lam, mu, pOf, pZh, startAt, update, upcoming } from './levels'
 import { confirms, graded } from './probe'
 import { KINDS, ask, asks } from './words'
@@ -27,7 +27,10 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
   const [kanaRound, setKanaRound] = useState<string | null>(null)  // the character a kana round last came before
   const kanaReview = useMemo(() => kana ? kanaDue().length : 0, [kana, cur?.el])
   const learning = useMemo(() => kana && !kanaDone(), [kana, since])
-  const done = (s: Store) => { setStore(s); setCur(ask(s, Date.now())); setSince(n => n + 1) }
+  /** One question answered: its answer is saved and the next is drawn. A quiz asked reversed holds its kanji out of
+   * the stream for 5 to 8 questions (srs.ts, holdRev), so the same answer is not asked again running; any other
+   * question — forward, or of another kanji — counts the hold down. */
+  const done = (s: Store, rev?: boolean) => { const t = rev ? holdRev(s, cur?.el ?? '') : tickHold(s); setStore(t); setCur(ask(t, Date.now())); setSince(n => n + 1) }
   /** The question on screen stays, unless its kind is the one turned off. */
   const toggle = (k: Kind) => {
     const s = { ...store, off: KINDS.filter(x => asks(store, x) === (x === k)) }
@@ -64,7 +67,7 @@ export function Learn({ store, setStore, open, autoSpeak }: Props) {
   )
 }
 
-export type Item = Omit<Props, 'setStore'> & { done: (s: Store) => void }
+export type Item = Omit<Props, 'setStore'> & { done: (s: Store, rev?: boolean) => void }
 
 /** Something never seen: a kanji is a quiz first (its meaning among four, then its reading among four), then its card;
  * what the quiz got right was known before, the rest is to learn. A part is shown at once. The next button sits at the
@@ -76,7 +79,7 @@ function Fresh({ el, store, open, autoSpeak, done, then, hook }: Item & { el: st
     const meaning = !!res?.meaning, reading = !!res?.reading
     const fit = hasJp(el) ? update(store, el, meaning, reading) : {}
     const now = Date.now(), met = meet(store, el, now, meaning, reading, fit, pOf(store, el))
-    done(res?.mandarin !== undefined ? answerZh(met, el, !!res.mandarin && meaning, now, pZh(store, el)) : met)
+    done(res?.mandarin !== undefined ? answerZh(met, el, !!res.mandarin && meaning, now, pZh(store, el)) : met, res?.rev)
   }
   const shown = !!res || !KANJI[el]
   useEffect(() => {
@@ -111,7 +114,7 @@ function Probe({ el, store, open, autoSpeak, done, learned, zh }: Item & { el: s
     const now = Date.now(), meaning = !!res?.meaning, reading = !!res?.reading
     const fit = hasJp(el) ? update(store, el, meaning, reading) : {}
     track('probe', { in: 'learn', el, meaning, reading, learned, zh, stands: confirms(store), p: pOf(store, el), mu: mu(store) })
-    done(graded(store, el, now, meaning, reading, fit, zh))
+    done(graded(store, el, now, meaning, reading, fit, zh), res?.rev)
   }
   const shown = !!res || !KANJI[el]
   useEffect(() => {

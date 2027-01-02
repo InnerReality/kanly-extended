@@ -2,7 +2,7 @@ import { COMP, D, KANJI, ORDER, POS, extraStrokes, type Tree } from './data'
 import { HANZI, ZORD, zRankOf } from './hanzi'
 import { inScript, lang } from './lang'
 import { confusions, type Sib } from './siblings'
-import { B, held, missedFor, recall, status, statusZh, type Answer, type Aspect, type Status, type Store } from './srs'
+import { B, held, heldOut, missedFor, recall, status, statusZh, type Answer, type Aspect, type Status, type Store } from './srs'
 
 /*
 What to learn next, at any level.
@@ -288,20 +288,30 @@ export const lnCard = (f: number, q: number, delta = DELTA, at = Q_ASK) => Math.
 const use = (el: string) => KANJI[el]?.freq ?? Math.max(0, ...(COMP[el]?.usedIn ?? []).map(c => KANJI[c]?.freq ?? 0))
 
 /** What to ask now: a card (seen: true) or the next new item, and which kanji the sibling hook took it from (hook).
- * `of` narrows the choice, the weights unchanged: no new items (fresh: false), or only the cards `card` lets through. */
+ * `of` narrows the choice, the weights unchanged: no new items (fresh: false), or only the cards `card` lets through.
+ * A kanji held out after a reversed question (srs.ts, heldOut) is passed over, and the hold gives way rather than the
+ * stream going quiet: a held card is asked when it is the learner's only one. */
 export function next(s: Store, now: number, tau = s.tau ?? 0, of: { fresh?: boolean; card?: (id: string) => boolean } = {}): { el: string; seen: boolean; hook?: Sib } | undefined {
-  const { els, w, hook } = of.fresh === false ? { els: [], w: -Infinity, hook: undefined } : fresh(s, tau, 1)
-  let best = '', top = -Infinity
-  for (const c of Object.values(s.cards)) {
-    if (of.card && !of.card(c.id)) continue
-    // the noise changes with every answer, or the same card would be favoured for good
-    const q = 1 - held(c, now, s.care)
-    if (q < Q_MIN) continue
-    const v = lnCard(use(c.id), q) - SPACING * Math.log(1 + missedFor(c) / Math.max(1, now - c.m.t)) + tau * gumbel(c.id, (s.seed ?? 0) + c.reps + 1)
-    if (v > top) { top = v; best = c.id }
+  // two new items, so a held first pick is replaced by the next rather than asked after all
+  const { els, w, hook } = of.fresh === false ? { els: [], w: -Infinity, hook: undefined } : fresh(s, tau, 2)
+  const pick = (skipHeld: boolean) => {
+    let best = '', top = -Infinity
+    for (const c of Object.values(s.cards)) {
+      if (of.card && !of.card(c.id)) continue
+      if (skipHeld && heldOut(s, c.id)) continue
+      // the noise changes with every answer, or the same card would be favoured for good
+      const q = 1 - held(c, now, s.care)
+      if (q < Q_MIN) continue
+      const v = lnCard(use(c.id), q) - SPACING * Math.log(1 + missedFor(c) / Math.max(1, now - c.m.t)) + tau * gumbel(c.id, (s.seed ?? 0) + c.reps + 1)
+      if (v > top) { top = v; best = c.id }
+    }
+    return { best, top }
   }
+  let { best, top } = pick(true)
+  if (!best) ({ best, top } = pick(false))  // the hold gives way when nothing else is left to ask
   if (best && (top > w || !els.length)) return { el: best, seen: true }
-  return els.length ? { el: els[0], seen: false, hook } : undefined
+  const el = els.find(e => !heldOut(s, e)) ?? els[0]
+  return el ? { el, seen: false, hook } : undefined
 }
 
 /** The next few items to learn: a kanji, preceded by the parts it needs that are likely new. */
