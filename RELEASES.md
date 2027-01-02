@@ -6,6 +6,10 @@ line saying what the version was about, then a `- ` bullet per change. Write a v
 bumped — `node scripts/bump.mjs --notes "what it did"` — or write it here by hand, newest first. If a version has no
 section here, the release falls back to its commits.
 
+## 0.2.22
+
+A kanji asked in reverse is held out of the stream for 5-8 questions, so the same answer kanji is not asked twice running in a reversed quiz. Forward questions set no hold; every question answered counts the hold down. The hold gives way when the held card is the learner's only one, so the stream never goes quiet.
+
 ## 0.2.21
 
 - The quiz's direction is now drawn once per kanji instead of per stage, so a whole quiz is forward or reversed: a forward question of a kanji never sits beside a reversed question of the same kanji.
